@@ -1,7 +1,7 @@
 # STATE
 
 Version: **0.7.0** (2026-12-01)
-Last known good release: 0.6.2 (until v0.7.0 is published)
+Last known good release: 0.7.0 (v0.7.0, ac7e03d)
 
 ## Goal
 
@@ -30,7 +30,19 @@ Audioware, REDmod. Facts come from the installed game.
   line 16 on both. With all 15 installed plugins on 1.0.2 the project is clean
   but the compile fails in BlurBegone, Codeware, ECCNative, LizziesBDs, Torrent
   (installed versions not 1.0-ready); `check` reports one RS-COMPILER naming them.
-- Minimum redscript for those templates raised 0.5.31 -> 1.0.2. 83 tests.
+- Minimum redscript for those templates raised 0.5.31 -> 1.0.2. 84 tests.
+- Verifier (independent): one defect (unmarked `--keep` folder with `plugins/`
+  was cleared) fixed with a regression test, plus non-dict child reply, stdout
+  framing, hint wording, README alt text.
+- Released: CI (9 jobs, incl. red4ext-template build on windows-latest with
+  a34f0ad) green on ac7e03d; tag v0.7.0 published by the Release workflow;
+  downloaded zip SHA-256 2f6bd3f1...6319d9 = GitHub asset digest = the .sha256
+  asset = local `TZ=UTC git archive` of ac7e03d. Open alerts: code scanning 0,
+  Dependabot 0, secret 0. Installed with Install.ps1 (84 tests); `cpforge
+  doctor` 0.7.0 ok, exit 0.
+- Open: no in-game load of any template; the game itself still runs redscript
+  0.5.x (1.0.2 was tested in scratch only); doctor reports the redscript
+  version as null (it only knows it after a compile: `compiler_version`).
 
 ## Done (0.6.2) - whole-word garment routing
 
