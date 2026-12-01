@@ -1,12 +1,36 @@
 # STATE
 
-Version: **0.6.2** (2026-11-25)
+Version: **0.7.0** (2026-12-01)
+Last known good release: 0.6.2 (until v0.7.0 is published)
 
 ## Goal
 
 A local, agent-friendly toolkit for every kind of Cyberpunk 2077 mod:
 redscript, CET, TweakXL, ArchiveXL, RED4ext, Input Loader, Mod Settings,
 Audioware, REDmod. Facts come from the installed game.
+
+## Done (0.7.0) - redscript 1.0 compile, SDK pin a34f0ad
+
+- RED4ext template on SDK a34f0ad (upstream head, 2026-11-13): `cpforge build`
+  exit 0 with MSVC 19.52, FetchContent checkout verified at a34f0ad. Out-of-game
+  load probe (LoadLibrary + Supports/Query via ctypes): exports Main/Query/
+  Supports, Supports=1, runtime 3.0.88.46235 = installed exe. `include/RED4ext/Api`,
+  RED4ext.hpp, Version.hpp, CMakeLists.txt and cmake/ have identical tree SHAs at
+  0f5eba4 and a34f0ad. Not loaded in game (no game launch).
+- redscript 1.0.2 (official release zip, SHA-256 matches GitHub digest; used in
+  scratch only, the game keeps 0.5.x): the forge's `scc.exe` driver was broken
+  on 1.0 (root = two folders above the scratch, -outputCacheFile ignored, modal
+  error box per failure; the owner saw four). New driver: scc_lib.dll C API in a
+  child process, popup off, game-like scratch root, plugin .reds copied, 1.0
+  migration prompt answered Cancel on a hidden desktop (verified: no visible
+  window, `dialogs_declined: ["REDscript migration"]`).
+- Templates redscript, modsettings, input (+ cet, tweakxl in one project):
+  0 errors and output written on 1.0.2 (fake root with only Mod Settings' .reds)
+  and on the installed 0.5.32. Injected UNRESOLVED call maps to the project file
+  line 16 on both. With all 15 installed plugins on 1.0.2 the project is clean
+  but the compile fails in BlurBegone, Codeware, ECCNative, LizziesBDs, Torrent
+  (installed versions not 1.0-ready); `check` reports one RS-COMPILER naming them.
+- Minimum redscript for those templates raised 0.5.31 -> 1.0.2. 83 tests.
 
 ## Done (0.6.2) - whole-word garment routing
 
@@ -122,8 +146,10 @@ Audioware, REDmod. Facts come from the installed game.
 | Claim | Tier | How |
 |---|---|---|
 | Offline suite | tool-validated | `python tests/run_tests.py` (fake game tree) |
-| redscript templates compile | tool-validated | `cpforge check --compile` on a 2.5 install: 0 errors (redscript + modsettings + input) |
-| RED4ext template builds | tool-validated | `cpforge build` locally (MSVC 19.52, SDK commit 0f5eba4) produced the DLL; CI builds it on windows-latest |
+| redscript templates compile | tool-validated | `cpforge check --compile` on 2.5: 0 errors on redscript 0.5.32 (installed) and 1.0.2 (scratch root) |
+| Compile driver on redscript 1.0 | tool-validated | scc_lib child process: success, injected error (file+line), foreign-mod failure and declined migration all exercised on 1.0.2; no visible dialog |
+| RED4ext template builds | tool-validated | `cpforge build` locally (MSVC 19.52, SDK commit a34f0ad) produced the DLL; CI builds it on windows-latest |
+| RED4ext template DLL ABI | tool-validated (out of game) | ctypes load probe: Supports=1, runtime 3.0.88.46235 |
 | Templates load in game | not tested | no in-game load of any template yet |
 | WolvenKit pack step | tool-validated | `cpforge build` on an archivexl project with the auto-discovered WolvenKit CLI 9.1: exit 0, the forge's archive reader finds the packed resource |
 | Lua syntax check | CI only | luajit in the Ubuntu CI job; not on the dev machine |
@@ -145,6 +171,7 @@ fold each into vehicles.md, and into checks or templates where it generalises.
 ## Run / build
 
 - Tests: `python tests/run_tests.py`
+- Logs: invocation log in the forge home (`%LOCALAPPDATA%\CyberpunkForge\logs`); compile log in `<keep>/r6/logs/redscript_rCURRENT.log` with `--keep`
 - From source: `cpforge.cmd <command>`; installed: `cpforge <command>`
 - Release: bump `__version__`, CHANGELOG.md, this file; push main; CI green on
   the exact commit; push tag `vX.Y.Z`; the Release workflow publishes the zip

@@ -9,13 +9,14 @@ include(FetchContent)
 option(RED4EXT_INSTALL "" OFF)
 option(RED4EXT_USE_PCH "" ON)
 
-# Pinned to the RED4ext.SDK commit that added game 2.5 (runtime 3.0.88.46235).
+# Pinned to a tested RED4ext.SDK commit (2026-11-13) declaring game 2.5 (runtime
+# 3.0.88.46235) as the latest runtime; 2.5 support landed in 0f5eba4.
 # Tag 1.0.0 still declares 2.31 as the latest runtime, and RED4ext refuses a
 # plugin built for another runtime. Move this pin only after a test build.
 FetchContent_Declare(
   RED4ext.SDK
   GIT_REPOSITORY https://github.com/WopsS/RED4ext.SDK.git
-  GIT_TAG        0f5eba42a4cf3a1161ad3de0b4ed6f1901ec169e
+  GIT_TAG        a34f0ad0a9e4f37cbe1fe001e4ff68c2949d0665
 )
 FetchContent_MakeAvailable(RED4ext.SDK)
 

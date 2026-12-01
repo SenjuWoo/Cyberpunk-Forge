@@ -21,7 +21,7 @@
 | `archive.py`, `tweakdb.py` | binary readers (RDAR, tweakdb.bin, .str), TweakXL YAML |
 | `tweaksrc.py` | RED `.tweak` source parser (structure, records, strings) |
 | `resource.py` | WolvenKit JSON: `res check`/`inspect`/`roundtrip`, animset/rig pairing |
-| `redscript.py` | scc.exe scratch compile, diagnostics parser, static hook checks |
+| `redscript.py`, `scc_child.py` | scratch compile through scc_lib.dll (child process, no dialogs), diagnostics parser (0.5 and 1.0 logs), static hook checks |
 | `check.py` | project validation, reports errors / warnings / gaps / checked |
 | `project.py` | manifest, templates, bump, changelog parsing |
 | `package.py` | deterministic zip, receipt, zip validation, secret scan |

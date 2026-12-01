@@ -1,11 +1,13 @@
-"""redscript: offline compile with the game's scc.exe, and static hook checks against the index."""
+"""redscript: offline compile with the game's compiler library (scc_lib.dll), and static hook checks against the index."""
 from __future__ import annotations
 
 import difflib
+import json
 import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -14,57 +16,85 @@ from .util import ForgeError, iter_files, read_text
 
 ERR_HEAD = re.compile(r"^\[(ERROR|WARN)[^\]]*\]\s*(.*)$")
 AT = re.compile(r"At (.+?):(\d+):(\d+):")
+TAGGED = re.compile(r"^(?:error|warning)\[([A-Z][A-Z0-9_]+)\]:\s*(.*)$")
+ARROW = re.compile(r"^\s*-->\s*(.+?):(\d+):(\d+)\s*$")
 
 
 def parse_scc_output(text: str, focus: str | None = None) -> dict:
-    """Group scc / redscript log lines into diagnostics. Each starts at an [ERROR or [WARN line."""
+    """Group scc / redscript log lines into diagnostics. Each starts at an [ERROR or [WARN line.
+
+    Reads both layouts: 0.5.x ("[UNRESOLVED_FN] At file:line:col:") and 1.0
+    ("error[UNRESOLVED_FN]: message" followed by " --> file:line:col"). The closing
+    "Compilation failed" line is a summary, reported as failed=True, not as a diagnostic.
+    """
     diags: list[dict] = []
+    failed = False
     cur = None
     for line in text.splitlines():
         m = ERR_HEAD.match(line)
         if m:
-            cur = {"level": m.group(1).lower(), "message": m.group(2).strip(), "detail": []}
-            at = AT.search(m.group(2))
+            msg = m.group(2).strip()
+            low = msg.lower()
+            if low.startswith("compilation failed") or "compilation has failed" in low:
+                failed, cur = True, None
+                continue
+            cur = {"level": m.group(1).lower(), "message": msg, "detail": []}
+            tagged = TAGGED.match(msg)
+            if tagged:
+                cur["message"], cur["code"] = tagged.group(2).strip(), tagged.group(1)
+            at = AT.search(msg)
             if at:
                 cur.update(file=at.group(1), line=int(at.group(2)), col=int(at.group(3)))
             diags.append(cur)
         elif line.startswith("[INFO") or line.startswith("[DEBUG"):
             cur = None
-        elif cur is not None and line.strip() and len(cur["detail"]) < 8:
-            cur["detail"].append(line.rstrip())
+        elif cur is not None and line.strip():
+            arrow = ARROW.match(line)
+            if arrow and "file" not in cur:
+                cur.update(file=arrow.group(1), line=int(arrow.group(2)), col=int(arrow.group(3)))
+            elif len(cur["detail"]) < 8:
+                cur["detail"].append(line.rstrip())
     for d in diags:
-        code =re.search(r"\b([A-Z][A-Z_]{3,})\b", " ".join([d["message"]] + d["detail"]))
-        d["code"] = code.group(1) if code else None
+        if not d.get("code"):
+            code = re.search(r"\b([A-Z][A-Z_]{3,})\b", " ".join([d["message"]] + d["detail"]))
+            d["code"] = code.group(1) if code else None
         d["mod"] = mod_of(d.get("file", ""))
     if focus:
         mine = [d for d in diags if focus.lower() in (d.get("file", "") + " ".join(d["detail"])).lower()]
     else:
         mine = diags
+    others = [d for d in diags if d["level"] == "error" and d not in mine]
     return {
         "errors": [d for d in mine if d["level"] == "error"],
         "warnings": [d for d in mine if d["level"] == "warn"],
-        "other_errors": len([d for d in diags if d["level"] == "error"]) - len([d for d in mine if d["level"] == "error"]),
-        "complete": "Compilation complete" in text or "Output successfully saved" in text,
+        "other_errors": len(others),
+        "blocking_mods": sorted({d["mod"] for d in others if d["mod"]}),
+        "failed": failed,
+        "complete": any(k in text for k in ("Compilation complete", "Output successfully saved", "Compilation successful")),
     }
 
 
 def mod_of(path: str) -> str | None:
     p = path.replace("\\", "/")
-    for marker in ("/r6/scripts/", "/scripts/", "/red4ext/plugins/"):
+    for marker in ("/r6/scripts/", "/red4ext/plugins/", "/plugins/", "/scripts/"):
         if marker in p:
             rest = p.split(marker, 1)[1]
             return rest.split("/", 1)[0] if "/" in rest else rest
     return None
 
 
-def scc_path(game_root: Path) -> Path:
-    p = game_root / "engine/tools/scc.exe"
+def scc_lib_path(game_root: Path) -> Path:
+    """The compiler library. The forge drives it directly so a failed compile never opens a dialog."""
+    p = game_root / "engine/tools/scc_lib.dll"
     if not p.is_file():
-        raise ForgeError("redscript compiler not found (engine/tools/scc.exe)", "install redscript into the game")
+        raise ForgeError("redscript compiler library not found (engine/tools/scc_lib.dll)",
+                         "install or update redscript (0.5.28 or newer) into the game")
     return p
 
 
 SCRATCH_MARKER = ".cpforge-scratch"
+LOG_NAME = "redscript_rCURRENT.log"
+RUNNING = re.compile(r"Running REDscript (\S+)")
 
 
 def project_script_dirs(root: Path) -> list[Path]:
@@ -98,42 +128,84 @@ def stage_sources(script_dirs: list[Path], dest: Path) -> dict[Path, Path]:
     return staged
 
 
+def stage_plugin_scripts(plugins_dir: Path, work: Path) -> list[Path]:
+    """Copy the .reds that RED4ext plugins ship (Codeware, Mod Settings, ...) into the scratch.
+
+    redscript 1.0 rewrites scripts in place when it migrates them, so live plugin
+    folders (hard-linked into mod-manager staging) are never handed to the compiler.
+    """
+    out: list[Path] = []
+    if not plugins_dir.is_dir():
+        return out
+    for plugin in sorted(p for p in plugins_dir.iterdir() if p.is_dir()):
+        files = list(iter_files(plugin, (".reds",)))
+        if not files:
+            continue
+        dest = work / "plugins" / plugin.name
+        for f in files:
+            target = dest / f.relative_to(plugin)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(f, target)
+        out.append(dest)
+    return out
+
+
 def scratch_dir(keep: Path | None) -> Path:
-    """The folder scc works in. A kept folder is reused only if the forge made it."""
+    """A game-like scratch root (<work>/r6/scripts, <work>/r6/cache). A kept folder is reused only if the forge made it.
+
+    redscript 1.0 treats the parent of the r6 folder as the game root, so this shape
+    keeps every read and write of the compiler inside the scratch.
+    """
     if not keep:
         work = Path(tempfile.mkdtemp(prefix="cpforge-scc-"))
     else:
         work = Path(keep)
-        scripts = work / "scripts"
-        if scripts.exists() and not (work / SCRATCH_MARKER).is_file():
-            raise ForgeError(f"{work} already has a scripts folder the forge did not create; it will not be cleared",
-                             "give --keep an empty or new folder")
+        if not (work / SCRATCH_MARKER).is_file():
+            # Only a folder the forge marked is ever cleared.
+            taken = [n for n in ("r6", "plugins", "scripts") if (work / n).exists()]
+            if taken:
+                raise ForgeError(f"{work} already has {', '.join(taken)} the forge did not create; it will not be cleared",
+                                 "give --keep an empty or new folder")
         work.mkdir(parents=True, exist_ok=True)
-        if scripts.exists():
-            shutil.rmtree(scripts)
+        for sub in ("r6/scripts", "r6/logs", "plugins"):
+            if (work / sub).exists():
+                shutil.rmtree(work / sub)
     (work / SCRATCH_MARKER).write_text("scratch compile folder written by cpforge; safe to delete\n", encoding="utf-8")
-    (work / "scripts").mkdir(parents=True, exist_ok=True)
+    (work / "r6/scripts").mkdir(parents=True, exist_ok=True)
+    (work / "r6/cache").mkdir(parents=True, exist_ok=True)
     return work
+
+
+def child_request(game_root: Path, work: Path, plugin_paths: list[Path]) -> dict:
+    """What scc_child.py compiles. Every path the compiler may write is inside work."""
+    return {"lib": str(game_root / "engine/tools/scc_lib.dll"),
+            "r6": str(work / "r6"), "cache": str(work / "r6/cache/final.redscripts"),
+            "output": str(work / "final.redscripts.modded"), "paths": [str(p) for p in plugin_paths]}
 
 
 def compile_scripts(game_root: Path, script_dirs: list[Path], mod_name: str, deps: list[str] | str = "auto",
                     timeout: int = 180, keep: Path | None = None) -> dict:
     """Compile the given script folders with selected dependencies in a scratch copy.
 
-    The live r6/cache is never written: scc gets <tmp>/scripts and <tmp>/cache.
+    The compiler library runs in a child process with its error popup turned off
+    (scc.exe of redscript 1.0 always shows a modal box on failure). The live
+    r6/cache, r6/logs and plugin folders are never written: the compiler gets
+    <tmp>/r6/scripts, <tmp>/r6/cache and copies of the plugin scripts.
     """
     if os.name != "nt":
-        raise ForgeError("scc.exe compile needs Windows", "run this on the machine with the game installed")
-    scc = scc_path(game_root)
+        raise ForgeError("scc compile needs Windows", "run this on the machine with the game installed")
+    lib = scc_lib_path(game_root)
     base = game_root / "r6/cache/final.redscripts"
     if not base.is_file():
         raise ForgeError("r6/cache/final.redscripts missing", "verify the game files in your launcher")
     work = scratch_dir(keep)
     try:
-        scripts = work / "scripts"
-        (work / "cache").mkdir(exist_ok=True)
-        if not (work / "cache/final.redscripts").is_file():
-            shutil.copy2(base, work / "cache/final.redscripts")
+        scripts = work / "r6/scripts"
+        cache = work / "r6/cache/final.redscripts"
+        # A fresh base each run: a kept folder's cache may hold the last run's output.
+        for stale in work.glob("r6/cache/final.redscripts*"):
+            stale.unlink()
+        shutil.copy2(base, cache)
         installed = game_root / "r6/scripts"
         if deps == "all":
             # Everything redscript would load: mod folders and loose .reds (not readmes or manager markers).
@@ -157,53 +229,76 @@ def compile_scripts(game_root: Path, script_dirs: list[Path], mod_name: str, dep
         dest = scripts / mod_name
         dest.mkdir(parents=True, exist_ok=True)
         staged = {str(t).lower().replace("/", "\\"): s for t, s in stage_sources(script_dirs, dest).items()}
-        # Plugins ship their own .reds (Codeware, Mod Settings, ...): hand them to scc as extra paths.
-        paths = []
-        if deps != "none":
-            for plugin in sorted((game_root / "red4ext/plugins").glob("*/")):
-                if any(plugin.rglob("*.reds")):
-                    paths.append(str(plugin))
-        (work / "paths.txt").write_text("\n".join(paths) + ("\n" if paths else ""), encoding="utf-8")
+        # Plugins ship their own .reds (Codeware, Mod Settings, ...): copies go in as extra paths.
+        paths = stage_plugin_scripts(game_root / "red4ext/plugins", work) if deps != "none" else []
         out = work / "final.redscripts.modded"
         if out.exists():
             out.unlink()
-        cmd = [str(scc), "-compile", str(scripts), "-compilePathsFile", str(work / "paths.txt"),
-               "-outputCacheFile", str(out)]
+        (work / "request.json").write_text(json.dumps(child_request(game_root, work, paths), indent=1),
+                                           encoding="utf-8")
+        cmd = [sys.executable, "-I", str(Path(__file__).with_name("scc_child.py")), str(work / "request.json")]
         try:
-            proc = subprocess.run(cmd, cwd=str(scc.parent), capture_output=True, text=True, timeout=timeout,
+            proc = subprocess.run(cmd, cwd=str(work), capture_output=True, text=True, timeout=timeout,
                                   errors="replace")
-            text = (proc.stdout or "") + (proc.stderr or "")
             code = proc.returncode
             timed_out = False
-        except subprocess.TimeoutExpired as e:
-            # subprocess.run has already stopped this scc; any other scc.exe on the machine
-            # (the game compiling at startup, another project) is not ours to stop.
-            partial = e.stdout or ""
-            text = partial if isinstance(partial, str) else partial.decode("utf-8", "replace")
-            code = None
-            timed_out = True
+            try:
+                reply = json.loads((proc.stdout or "").strip().splitlines()[-1])
+            except (ValueError, IndexError):
+                reply = None
+            if not isinstance(reply, dict):
+                reply = {"ran": False, "crash": ((proc.stdout or "") + (proc.stderr or ""))[-2000:]}
+        except subprocess.TimeoutExpired:
+            # subprocess.run has stopped the child and the library inside it; nothing else is touched.
+            code, timed_out, reply = None, True, {"ran": False}
         except OSError as e:
-            raise ForgeError(f"cannot run {scc}: {e}", "reinstall redscript into the game") from e
+            raise ForgeError(f"cannot start the compile helper: {e}", "reinstall the forge") from e
+        if reply.get("missing_exports"):
+            raise ForgeError(f"{lib} lacks {', '.join(reply['missing_exports'])}",
+                             "update redscript to 0.5.28 or newer (needed for a dialog-free compile)")
+        if reply.get("load_error"):
+            raise ForgeError(f"cannot load {lib}: {reply['load_error']}", "reinstall redscript into the game")
+        log = work / "r6/logs" / LOG_NAME
+        text = read_text(log) if log.is_file() else ""
+        crash = reply.get("crash") or ""
         result = parse_scc_output(text, focus=mod_name)
+        lib_ok = bool(reply.get("ran") and reply.get("ok"))
+        if reply.get("ran") and not lib_ok and not result["errors"] and not result["other_errors"]:
+            # Failed with no located diagnostic at all (missing cache, bad path, ...): the library's own message.
+            result["errors"].append({"level": "error", "message": (reply.get("error") or "compile failed").strip(),
+                                     "detail": [], "code": None, "mod": None})
         # Point diagnostics at the project's own files, not the scratch copy.
         for d in result["errors"] + result["warnings"]:
             source = staged.get(d.get("file", "").lower().replace("/", "\\"))
             if source:
                 d["file"] = str(source)
             d["message"] = d["message"].replace(str(work), "<scratch>")
-        summary = [d for d in result["errors"] if "compilation has failed" in d["message"].lower()]
-        if summary and len(summary) < len(result["errors"]):
-            result["errors"] = [d for d in result["errors"] if d not in summary]
+        written = out if reply.get("output_set") else cache
+        ver = RUNNING.search(text)
         result.update({"exit_code": code, "timed_out": timed_out, "dependencies": dep_names, "missing_dependencies": missing,
-                       "plugin_script_paths": len(paths), "output_written": out.is_file(),
+                       "plugin_script_paths": len(paths), "output_written": lib_ok and written.is_file(),
+                       "compiler": "scc_lib", "compiler_version": ver.group(1) if ver else None,
+                       "dialogs_declined": reply.get("dialogs_answered") or [],
                        "scratch": str(work) if keep else None})
-        if timed_out or (code not in (0, None) and not result["errors"]):
-            tail = "\n".join(text.splitlines()[-15:])
-            result["log_tail"] = tail
-            if "stack overflow" in text.lower() or code == 3221225725:
+        result["complete"] = result["complete"] or lib_ok
+        if timed_out or crash or (not lib_ok and not result["errors"]):
+            result["log_tail"] = "\n".join((text or crash).splitlines()[-15:])
+            if "stack overflow" in (text + crash).lower() or code == 3221225725:
                 result["hint"] = ("scc overflowed its stack: compile with fewer dependencies (--deps), and avoid huge "
                                   "array literals or very long string '+' chains")
-        result["ok"] = (not timed_out) and not result["errors"] and result["complete"]
+            elif timed_out:
+                result["hint"] = ("the compile did not finish in time; redscript 1.0 may be waiting on its "
+                                  "'REDscript migration' dialog (it cannot be turned off): answer it or raise --timeout")
+            elif result["other_errors"]:
+                who = ", ".join(result["blocking_mods"]) or "other mods"
+                result["hint"] = (f"the project's own files had no errors; the compile failed in {who} "
+                                  f"({result['other_errors']} errors): update them for this redscript, "
+                                  "or run `cpforge compile --deps none` if the project does not need them")
+        if any("migration" in t.lower() for t in result["dialogs_declined"]):
+            result["migration_declined"] = ("redscript asked to migrate (rewrite) scripts; the forge declined, "
+                                            "so nothing was changed. The scripts that need it are usually "
+                                            "installed mods written for redscript 0.5.")
+        result["ok"] = (not timed_out) and lib_ok and not result["errors"]
         return result
     finally:
         if not keep:

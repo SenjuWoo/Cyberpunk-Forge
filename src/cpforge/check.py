@@ -355,10 +355,11 @@ def check_project(root: Path, game_arg: str | None = None, compile_scripts: bool
                             d.get("file"), d.get("line"), compiler_code=d.get("code"))
                 if res.get("missing_dependencies"):
                     rep.add("error", "RS-DEPS", "script dependencies not installed: " + ", ".join(res["missing_dependencies"]))
-                if res.get("timed_out") or (res.get("exit_code") not in (0, None) and not res["errors"]):
+                if not res.get("ok") and not res["errors"] and not res.get("missing_dependencies"):
                     rep.add("error", "RS-COMPILER", res.get("hint") or "compiler failed without diagnostics",
-                            log_tail=res.get("log_tail"))
-                rep.done("redscript compile (scc.exe)")
+                            log_tail=res.get("log_tail"), blocking_mods=res.get("blocking_mods") or None)
+                rep.done("redscript compile (scc_lib" + (f" {res['compiler_version']}" if res.get("compiler_version")
+                                                       else "") + ")")
         else:
             rep.gap("redscript compile", "not requested (add --compile)")
     lua = [f for f in files if f.suffix == ".lua"]

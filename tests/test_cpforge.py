@@ -396,6 +396,33 @@ class StaticCheckTests(Base):
         self.assertEqual(r["errors"][0]["line"], 11)
         self.assertTrue(r["complete"])
 
+    def test_parse_scc_output_redscript_1(self):
+        # redscript 1.0 log layout: error[CODE] on the head line, location on a ' --> ' line.
+        text = ("[INFO - 2026-12-01T23:25:20Z] Running REDscript 1.0.2\n"
+                "[ERROR - 2026-12-01T23:25:26Z] error[TYPE_ERR]: type error: `IScriptable` is not compatible\n"
+                " --> C:\\w\\plugins\\Other\\scripts\\Other.reds:714:51\n    |\n714 |     x\n"
+                "[ERROR - 2026-12-01T23:25:26Z] error[UNRESOLVED_FN]: function 'Nope' not found\n"
+                " --> C:\\w\\r6\\scripts\\MyMod\\MyMod\\a.reds:3:5\n"
+                "[WARN - 2026-12-01T23:25:26Z] warning[UNUSED]: unused\n --> C:\\w\\r6\\scripts\\MyMod\\MyMod\\a.reds:1:1\n"
+                "[ERROR - 2026-12-01T23:25:26Z] Compilation failed: fatal errors found\n")
+        r = redscript.parse_scc_output(text, focus="MyMod")
+        self.assertEqual([(e["code"], e["line"], e["col"]) for e in r["errors"]], [("UNRESOLVED_FN", 3, 5)])
+        self.assertTrue(r["errors"][0]["file"].endswith("a.reds"))
+        self.assertEqual(r["errors"][0]["message"], "function 'Nope' not found")
+        self.assertEqual(len(r["warnings"]), 1)
+        self.assertEqual(r["other_errors"], 1)
+        self.assertFalse(r["complete"])
+        self.assertTrue(r["failed"])
+
+    def test_compile_failure_from_other_mods_is_not_the_projects(self):
+        # Only foreign scripts failed: the project gets no error, the result names the blockers.
+        text = ("[ERROR - t] error[TYPE_ERR]: bad\n --> C:\\w\\plugins\\Torrent\\scripts\\T.reds:7:1\n"
+                "[ERROR - t] Compilation failed: fatal errors found\n")
+        r = redscript.parse_scc_output(text, focus="MyMod")
+        self.assertEqual(r["errors"], [])
+        self.assertEqual(r["other_errors"], 1)
+        self.assertEqual(r["blocking_mods"], ["Torrent"])
+
 
 def _cn(v):
     return {"$type": "CName", "$storage": "string", "$value": v}
@@ -1009,16 +1036,71 @@ class CompileStagingTests(Base):
 
     def test_keep_folder_is_only_cleared_when_the_forge_made_it(self):
         keep = self.tmp / "keep"
-        (keep / "scripts").mkdir(parents=True)
-        (keep / "scripts/mine.reds").write_text("not the forge's", encoding="utf-8")
+        (keep / "r6/scripts").mkdir(parents=True)
+        (keep / "r6/scripts/mine.reds").write_text("not the forge's", encoding="utf-8")
         with self.assertRaises(util.ForgeError):
             redscript.scratch_dir(keep)
-        self.assertTrue((keep / "scripts/mine.reds").is_file())
+        self.assertTrue((keep / "r6/scripts/mine.reds").is_file())
         fresh = self.tmp / "fresh"
         work = redscript.scratch_dir(fresh)
-        (work / "scripts/old.reds").write_text("left by the last run", encoding="utf-8")
+        (work / "r6/scripts/old.reds").write_text("left by the last run", encoding="utf-8")
+        (work / "r6/logs").mkdir(parents=True)
+        (work / "r6/logs/redscript_rCURRENT.log").write_text("[ERROR - x] old", encoding="utf-8")
         redscript.scratch_dir(fresh)
-        self.assertFalse((fresh / "scripts/old.reds").exists())
+        self.assertFalse((fresh / "r6/scripts/old.reds").exists())
+        self.assertFalse((fresh / "r6/logs/redscript_rCURRENT.log").exists())
+
+    def test_keep_never_clears_an_unmarked_plugins_folder(self):
+        # e.g. --keep <game>/red4ext: its plugins folder is not the forge's.
+        keep = self.tmp / "keep2"
+        (keep / "plugins/Precious").mkdir(parents=True)
+        (keep / "plugins/Precious/a.dll").write_bytes(b"MZ")
+        with self.assertRaises(util.ForgeError):
+            redscript.scratch_dir(keep)
+        self.assertTrue((keep / "plugins/Precious/a.dll").is_file())
+
+    def test_scratch_is_a_game_like_root(self):
+        # redscript 1.0 takes the parent of the r6 folder as the root and reads
+        # <root>/r6/scripts and <root>/r6/cache: the scratch must have that shape.
+        work = redscript.scratch_dir(self.tmp / "w")
+        self.assertTrue((work / "r6/scripts").is_dir())
+        self.assertTrue((work / "r6/cache").is_dir())
+
+    def test_plugin_scripts_are_copied_never_passed_live(self):
+        # scc 1.0 rewrites scripts in place when it migrates them; live plugin
+        # folders (and Vortex staging behind their hard links) must never be handed over.
+        plugins = self.game / "red4ext/plugins"
+        (plugins / "Codeware/Scripts").mkdir(parents=True)
+        (plugins / "Codeware/Scripts/Api.reds").write_text("// api\n", encoding="utf-8")
+        (plugins / "Codeware/Codeware.dll").write_bytes(b"MZ")
+        (plugins / "NoScripts").mkdir()
+        (plugins / "NoScripts/x.dll").write_bytes(b"MZ")
+        work = redscript.scratch_dir(self.tmp / "w2")
+        paths = redscript.stage_plugin_scripts(plugins, work)
+        self.assertEqual(len(paths), 1)
+        self.assertTrue(paths[0].is_relative_to(work))
+        self.assertEqual((paths[0] / "Scripts/Api.reds").read_text(encoding="utf-8"), "// api\n")
+        self.assertFalse((paths[0] / "Codeware.dll").exists())
+        req = redscript.child_request(self.game, work, paths)
+        for key in ("r6", "cache", "output"):
+            self.assertTrue(Path(req[key]).is_relative_to(work), key)
+        self.assertTrue(all(Path(p).is_relative_to(work) for p in req["paths"]))
+        self.assertEqual(Path(req["r6"]), work / "r6")
+        self.assertEqual(Path(req["lib"]), self.game / "engine/tools/scc_lib.dll")
+
+    def test_compile_refuses_without_scc_lib(self):
+        # The fake game has scc.exe only: name the missing library, never fall back to the popup-prone exe.
+        with self.assertRaises(util.ForgeError) as cm:
+            redscript.scc_lib_path(self.game)
+        self.assertIn("scc_lib.dll", str(cm.exception))
+
+    def test_child_script_is_standalone(self):
+        # Run as `python -I scc_child.py`: it must not import the cpforge package.
+        src = (Path(redscript.__file__).parent / "scc_child.py").read_text(encoding="utf-8")
+        self.assertNotIn("from .", src)
+        self.assertNotIn("import cpforge", src)
+        self.assertLess(src.index("disable_error_popup\"](settings)"), src.index("api[\"compile\"](settings)"))
+        self.assertIn("IDCANCEL if \"migration\"", src)  # the migration box is declined, never accepted
 
 
 class NamedFailureTests(Base):

@@ -20,7 +20,7 @@ Each line was learned the hard way on game 2.5 with redscript 0.5.x.
 - No `continue` on redscript 0.5.x; restructure loops.
 - `INVALID_CONSTANT` on negative float field defaults; default to 0.0 and set
   the value later.
-- The standalone `scc.exe` cannot always compile a whole large load order; the
+- The standalone compiler cannot always compile a whole large load order; the
   in-game compile can. Compile your mod with only its dependencies.
 - Zip with forward slashes (PowerShell `Compress-Archive` on older versions
   writes backslashes); `cpforge package` does this for you.

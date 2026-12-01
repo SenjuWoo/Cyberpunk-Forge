@@ -26,7 +26,7 @@ only when you run `cpforge deploy`.
 ## What you get
 
 - **Names you don't have to guess.** `api` looks up classes, methods, fields and enums from the game's own script sources and the installed `.reds` files. `tweak` finds TweakDB records and shows their vanilla `.tweak` source. `archive find` tells you which archive holds a resource.
-- **Checks before you launch.** `check` verifies redscript hook targets, TweakXL `.yaml` and `.tweak` records and references, calls to natives that only another mod declares, `.archive.xl` paths and version mirrors. `check --compile` runs the game's own `scc.exe` on a scratch copy and maps errors back to your file and line.
+- **Checks before you launch.** `check` verifies redscript hook targets, TweakXL `.yaml` and `.tweak` records and references, calls to natives that only another mod declares, `.archive.xl` paths and version mirrors. `check --compile` runs the game's own redscript compiler (0.5.28 through 1.0.x) on a scratch copy, without its error dialogs, and maps errors back to your file and line.
 - **Patch-day answers.** `api versions` and `api diff <old> <new> --project .` list what a game patch removed or changed and which of your hooks it breaks (it needs an index of both patches).
 - **Templates that compile.** Nine kinds of starting project (redscript, Mod Settings, CET, TweakXL, ArchiveXL, Input Loader, RED4ext, Audioware, REDmod) that can be combined in one mod.
 - **Safe test installs.** `deploy` writes a receipt, backs up whatever it replaces and never writes through a mod manager's hard links. `undeploy` puts the files back.
@@ -88,7 +88,7 @@ cpforge package
 cpforge nexus
 ```
 
-![Terminal: cpforge new "More Ammo" with the tweakxl and redscript kinds writes MoreAmmo.yaml and MoreAmmo.reds; cpforge check --compile reports ok with no errors, warnings or gaps after the redscript compile with scc.exe and the tweak reference check against tweakdb.bin; cpforge package writes a 2-file zip with deterministic timestamps and its SHA-256; cpforge deploy --dry-run would write the two files under r6/](docs/presentation/screenshot-build.png)
+![Terminal: cpforge new "More Ammo" with the tweakxl and redscript kinds writes MoreAmmo.yaml and MoreAmmo.reds; cpforge check --compile reports ok with no errors, warnings or gaps after the redscript compile with the game's compiler and the tweak reference check against tweakdb.bin; cpforge package writes a 2-file zip with deterministic timestamps and its SHA-256; cpforge deploy --dry-run would write the two files under r6/](docs/presentation/screenshot-build.png)
 
 ## Commands
 
@@ -113,7 +113,7 @@ commands and their options as JSON, generated from the parser.
 | Match an error message against known errors | `cpforge explain "<error text>"` |
 | Templates and new projects | `cpforge templates` · `cpforge new "My Mod" --kind redscript --kind modsettings` |
 | Validate against the installed game | `cpforge check [--compile]` |
-| Compile redscript with the game's scc.exe | `cpforge compile [--deps auto\|none\|all\|A,B] [--keep <dir>]` |
+| Compile redscript with the game's compiler | `cpforge compile [--deps auto\|none\|all\|A,B] [--keep <dir>]` |
 | Build a RED4ext plugin (CMake) or pack an archive (WolvenKit CLI) | `cpforge build [--config Release\|Debug\|RelWithDebInfo]` |
 | Release zip, any zip check | `cpforge package` · `cpforge validate mod.zip` |
 | Test install and removal | `cpforge deploy [--dry-run] [--force]` · `cpforge undeploy [--dry-run]` |
@@ -132,7 +132,7 @@ commands and their options as JSON, generated from the parser.
 | `tweakxl` | TweakXL YAML with a cloned record |
 | `archivexl` | `.archive.xl` (factory + localization) and the item record; resources go in `source/archive/` |
 | `input` | Input Loader XML (context, action, rebindable key) + redscript listener |
-| `red4ext` | C++20 CMake plugin on the RED4ext SDK v1 API, pinned to the SDK commit for game 2.5 |
+| `red4ext` | C++20 CMake plugin on the RED4ext SDK v1 API, pinned to a tested SDK commit for game 2.5 |
 | `audioware` | Audioware manifest and a placeholder sound |
 | `redmod` | REDmod `info.json` package |
 
@@ -161,7 +161,7 @@ flowchart TD
   NEW["new: templates"] --> CHECK["check: hooks, records, natives, .xl paths"]
   IDX --> CHECK
   READ --> CHECK
-  CHECK --> COMPILE["compile: the game's scc.exe on a scratch copy"]
+  CHECK --> COMPILE["compile: the game's redscript compiler on a scratch copy"]
   COMPILE --> PKG["package: game/ only, deterministic zip"]
   PKG --> DEPLOY["deploy: receipt + backups"]
   DEPLOY -->|"test in game, then cpforge logs"| GAME

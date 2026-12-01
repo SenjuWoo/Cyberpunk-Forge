@@ -402,7 +402,7 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--description", help="one-line description")
     s.add_argument("--force", action="store_true", help="add to a non-empty folder")
     for name, fn, desc in (("check", cmd_check, "validate a project against the installed game"),
-                           ("compile", cmd_compile, "compile the project's redscript with the game's scc.exe (scratch copy)"),
+                           ("compile", cmd_compile, "compile the project's redscript with the game's compiler (scratch copy, no dialogs)"),
                            ("build", cmd_build, "build source/: RED4ext plugin (CMake), archive (WolvenKit CLI)"),
                            ("package", cmd_package, "deterministic release zip from game/, with validation and receipt"),
                            ("deploy", cmd_deploy, "copy game/ into the game folder for testing (receipt + backups)"),
@@ -412,7 +412,7 @@ def parser() -> argparse.ArgumentParser:
         s = add(name, fn, desc)
         s.add_argument("--project", help="project folder (default: current folder or a parent with cpforge.json)")
         if name == "check":
-            s.add_argument("--compile", action="store_true", help="also compile redscript with scc.exe")
+            s.add_argument("--compile", action="store_true", help="also compile redscript with the game's compiler")
         if name == "compile":
             s.add_argument("--deps", default="auto", help="auto (manifest script_dependencies) | none | all | A,B")
             s.add_argument("--timeout", type=int, default=180, help="seconds before scc is stopped")

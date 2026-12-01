@@ -9,7 +9,8 @@
   (archive index sizes, 39/39 ArchiveXL factory hashes, TweakDB IDs and type
   keys).
 - **No game data in the repository.** Tests build a fake game tree.
-- **RED4ext.SDK pinned to commit 0f5eba4**, not tag 1.0.0: the tag declares 2.31
+- **RED4ext.SDK pinned to a commit** (0f5eba4, moved to a34f0ad in 0.7.0 after a
+  test build), not tag 1.0.0: the tag declares 2.31
   as the latest runtime and RED4ext refuses such a plugin on 2.5. Move the pin
   only after a CI build.
 - **Fetched build dependencies live in the forge home** (short path): the SDK's
@@ -18,7 +19,12 @@
 - **Compile with dependencies only.** The standalone `scc.exe` can overflow its
   stack on a full large load order; `script_dependencies` in `cpforge.json`
   lists the r6/scripts folders a mod needs. Plugin-shipped `.reds` are always
-  passed via `-compilePathsFile`.
+  copied into the scratch and passed as extra script paths.
+- **Compile through `scc_lib.dll`, not `scc.exe`** (0.7.0). redscript 1.0's
+  `scc.exe` resolves the game root from the `-compile` folder, ignores
+  `-outputCacheFile` and always opens a modal error box; the C API can turn the
+  box off. The 1.0 migration prompt cannot be turned off and rewrites files on
+  OK, so sources are scratch copies and a hidden-desktop watcher answers Cancel.
 - **Templates log with `FTLog`.** `LogChannel` is native-only in vanilla and
   fails to compile without a logging-headers mod.
 - **Deploy is explicit and reversible.** Receipt with hashes, backups of

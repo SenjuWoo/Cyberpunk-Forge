@@ -8,7 +8,7 @@ What the forge does and does not do:
 - Reads the game folder, mod logs and mod files; writes only to your project,
   to `%LOCALAPPDATA%\CyberpunkForge` (index, logs, build dependencies), and to
   the game folder when you run `cpforge deploy` (with a receipt and backups).
-- Runs external programs only when you ask: the game's `scc.exe` (compile),
+- Runs external programs only when you ask: the game's redscript compiler library `scc_lib.dll` (compile, in a child process),
   CMake/MSVC (build), the WolvenKit CLI (pack, convert for `res`), luajit/luac
   (syntax check). Every run has a timeout; a stopped run ends only its own
   process.

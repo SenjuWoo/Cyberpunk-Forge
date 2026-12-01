@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.7.0 - 2026-12-01
+
+- `cpforge compile` and `check --compile` work with redscript 1.0. They now
+  drive the game's compiler library (`engine/tools/scc_lib.dll`, redscript
+  0.5.28 or newer) in a child process instead of `scc.exe`. With redscript 1.0,
+  `scc.exe` looked for the game two folders above the scratch, ignored
+  `-outputCacheFile` and opened a modal "REDscript error" box on every failed
+  compile; the library route turns that box off.
+- The scratch is a game-like root (`<tmp>/r6/scripts`, `<tmp>/r6/cache`), and
+  plugin-shipped `.reds` are copied into it. redscript 1.0 rewrites scripts in
+  place when it migrates them, so live plugin folders (hard-linked into
+  mod-manager staging) are never handed to it. Its "REDscript migration" prompt
+  cannot be turned off: the compile runs on a hidden desktop and the forge
+  answers Cancel, so nothing is rewritten; the result lists it in
+  `dialogs_declined`.
+- Diagnostics: the redscript 1.0 log layout (`error[CODE]: ...` plus a
+  ` --> file:line:col` line) is parsed and mapped back to the project file and
+  line. When only other mods fail, the project gets no error of its own: the
+  result names them in `blocking_mods` and `check` reports one RS-COMPILER
+  finding that says the project's files were clean. `compiler_version` reports
+  the compiler that ran (1.0 logs it).
+- Templates: redscript, modsettings and input declare redscript 1.0.2 as the
+  minimum (was 0.5.31); all three compile clean on 1.0.2 and on 0.5.32.
+- RED4ext template: RED4ext.SDK pin moved from 0f5eba4 to a34f0ad
+  (2026-11-13). Same `Api` headers and CMake files; the template builds and the
+  DLL reports runtime 3.0.88.46235 (game 2.5).
+
 ## 0.6.2 - 2026-11-25
 
 - `cpforge plan`: garment words (jacket, coat, shirt, skirt, hat, glasses and

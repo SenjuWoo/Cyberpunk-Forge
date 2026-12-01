@@ -11,9 +11,13 @@ game starts. Log: `r6/logs/redscript_rCURRENT.log`.
    `tools/redmod/metadata.json`, plus installed mods), so it matches your patch.
 2. Write the hook. `cpforge check` confirms the class and method exist (and
    suggests close names when they do not).
-3. `cpforge check --compile` runs the game's own compiler (`engine/tools/scc.exe`)
-   on a scratch copy with your mod plus `script_dependencies` from
-   `cpforge.json`. The live `r6/cache` is never touched.
+3. `cpforge check --compile` runs the game's own compiler library
+   (`engine/tools/scc_lib.dll`, redscript 0.5.28 or newer) on a scratch copy with
+   your mod plus `script_dependencies` from `cpforge.json` and copies of the
+   plugin-shipped `.reds`. No dialog opens, and the live `r6/cache`, `r6/logs`
+   and plugin folders are never touched. When only other mods fail (common right
+   after a redscript 1.0 upgrade: older Codeware, Torrent, ...), the result says
+   your files were clean and names those mods in `blocking_mods`.
 
 ## Hooks
 
