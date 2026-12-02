@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.7.2 - 2026-12-01
+
+- The forge's data folder can no longer end up in the Claude desktop app's
+  private package cache. Measured from both sides: in a shell the app started,
+  a new folder directly under `%LOCALAPPDATA%` is redirected into
+  `Packages\<package>\LocalCache\Local`, but writes inside a folder that
+  already exists there (a new file, an append, a new subfolder) land in place.
+- `appdata_guard` now probes where the forge writes: inside
+  `%LOCALAPPDATA%\CyberpunkForge` when it exists, else the AppData root. In
+  0.7.1 it always probed the root, so it also stopped installs and updates
+  from such a shell after the real folder existed, when their writes would
+  have landed correctly.
+- When `%LOCALAPPDATA%\CyberpunkForge` does not exist yet and creating it would
+  be redirected, the forge uses `%USERPROFILE%\.cyberpunk-forge` for its index,
+  logs and build dependencies, which every program can see. `cpforge doctor`
+  reports `home: fallback` with the reason and the fix (run `Install.ps1` from
+  a terminal the app did not start; the forge then uses the AppData folder).
+
 ## 0.7.1 - 2026-12-01
 
 - `Install.ps1` and `Uninstall.ps1` stop before touching AppData when the

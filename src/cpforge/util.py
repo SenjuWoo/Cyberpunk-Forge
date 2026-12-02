@@ -1,6 +1,7 @@
 """Small shared helpers: hashing, paths, file versions, JSON output."""
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
 import os
@@ -24,14 +25,50 @@ class ForgeError(Exception):
         self.code = code
 
 
+@functools.lru_cache(maxsize=8)
+def _resolve_home(env_home: str, local: str, profile: str) -> tuple[Path, dict]:
+    if env_home:
+        return Path(env_home), {"status": "ok", "source": "CPFORGE_HOME"}
+    if os.name == "nt" and local:
+        from . import appdata_guard
+        home = Path(local) / appdata_guard.HOME_NAME
+        try:
+            stale = any((Path(local) / "Packages").glob(f"*/LocalCache/Local/{appdata_guard.HOME_NAME}"))
+        except OSError:
+            stale = False
+        if home.is_dir() and not stale:
+            # Writes inside a folder that already exists in AppData land in place, even from a
+            # process the Claude desktop app (MSIX) started: no probe needed. (A copy left in a
+            # package cache would merge into this view, so then the probe decides.)
+            return home, {"status": "ok", "source": "LOCALAPPDATA"}
+        try:
+            why = appdata_guard.check(Path(local)) if Path(local).is_dir() else None
+        except Exception:  # any failure of the check is no evidence; never break every command
+            why = None
+        if why and profile:
+            # Creating the home from here would put it in the package's private cache, where no
+            # other program sees it. Use a folder everyone sees until Install.ps1 creates the real one.
+            return Path(profile) / ".cyberpunk-forge", {
+                "status": "fallback", "reason": why, "appdata_home": str(home),
+                "fix": "run Install.ps1 from a terminal the Claude desktop app did not start; "
+                       "cpforge then uses " + str(home)}
+        return home, {"status": "ok", "source": "LOCALAPPDATA"}
+    return Path.home() / ".cache" / "cyberpunk-forge", {"status": "ok", "source": "home"}
+
+
+def _home_key() -> tuple[str, str, str]:
+    e = os.environ
+    return e.get("CPFORGE_HOME", ""), e.get("LOCALAPPDATA", ""), e.get("USERPROFILE", "")
+
+
 def home_dir() -> Path:
     """Where the forge keeps caches and indexes. Never inside the game folder."""
-    env = os.environ.get("CPFORGE_HOME")
-    if env:
-        return Path(env)
-    if os.name == "nt" and os.environ.get("LOCALAPPDATA"):
-        return Path(os.environ["LOCALAPPDATA"]) / "CyberpunkForge"
-    return Path.home() / ".cache" / "cyberpunk-forge"
+    return _resolve_home(*_home_key())[0]
+
+
+def home_status() -> dict:
+    """How home_dir() was chosen: ok, or fallback (with reason and fix) under AppData redirection."""
+    return dict(_resolve_home(*_home_key())[1])
 
 
 def emit(value) -> None:

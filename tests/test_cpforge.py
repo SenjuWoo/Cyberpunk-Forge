@@ -1409,5 +1409,73 @@ class AppDataRedirectTests(unittest.TestCase):
         self.assertEqual(rep["home"]["reason"], "writes land in X")
         self.assertIn("terminal the Claude desktop app did not start", rep["home"]["fix"])
 
+    def _flexible_redirect(self):
+        # Windows flexible virtualization: a NEW item directly under AppData goes to the
+        # package cache; writes inside a folder that already exists in AppData go there.
+        def write(path, data):
+            rel = path.relative_to(self.local)
+            target = self.cache / rel if len(rel.parts) == 1 else path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
+        return write
+
+    def test_existing_home_takes_writes_in_place(self):
+        (self.local / "CyberpunkForge").mkdir()
+        self.assertIsNone(self.g.check(self.local, package_api=lambda: None, write=self._flexible_redirect()))
+        self.assertEqual(list((self.local / "CyberpunkForge").iterdir()), [])
+
+    def test_missing_home_would_be_created_in_the_package_cache(self):
+        why = self.g.check(self.local, package_api=lambda: None, write=self._flexible_redirect())
+        self.assertIn("Claude_test", why)
+
+    def _home(self, check):
+        from unittest import mock
+        env = {"LOCALAPPDATA": str(self.local), "USERPROFILE": str(self.tmp / "user")}
+        with mock.patch.dict(os.environ, env), mock.patch.object(self.g, "check", check):
+            os.environ.pop("CPFORGE_HOME", None)
+            util._resolve_home.cache_clear()
+            try:
+                return util.home_dir(), util.home_status()
+            finally:
+                util._resolve_home.cache_clear()
+
+    @unittest.skipUnless(sys.platform == "win32", "the AppData home is Windows-only")
+    def test_home_falls_back_outside_appdata_when_it_would_be_redirected(self):
+        home, status = self._home(lambda *a, **k: "writes land in X")
+        self.assertEqual(home, self.tmp / "user" / ".cyberpunk-forge")
+        self.assertEqual(status["status"], "fallback")
+        self.assertEqual(status["reason"], "writes land in X")
+
+    @unittest.skipUnless(sys.platform == "win32", "the AppData home is Windows-only")
+    def test_existing_appdata_home_is_kept_without_probing(self):
+        (self.local / "CyberpunkForge").mkdir()
+        home, status = self._home(lambda *a, **k: self.fail("probed"))
+        self.assertEqual(home, self.local / "CyberpunkForge")
+        self.assertEqual(status["status"], "ok")
+
+    @unittest.skipUnless(sys.platform == "win32", "the AppData home is Windows-only")
+    def test_a_stale_package_cache_copy_makes_the_probe_decide(self):
+        (self.local / "CyberpunkForge").mkdir()
+        (self.cache / "CyberpunkForge").mkdir()  # left by an install that was redirected
+        home, status = self._home(lambda *a, **k: "writes land in X")
+        self.assertEqual(status["status"], "fallback")
+
+    @unittest.skipUnless(sys.platform == "win32", "the AppData home is Windows-only")
+    def test_a_failing_check_never_breaks_home_dir(self):
+        def boom(*a, **k):
+            raise RuntimeError("ctypes exploded")
+        home, status = self._home(boom)
+        self.assertEqual(home, self.local / "CyberpunkForge")
+        self.assertEqual(status["status"], "ok")
+
+    def test_cpforge_home_wins(self):
+        from unittest import mock
+        with mock.patch.dict(os.environ, {"CPFORGE_HOME": str(self.tmp / "mine")}):
+            try:
+                self.assertEqual(util.home_dir(), self.tmp / "mine")
+                self.assertEqual(util.home_status()["source"], "CPFORGE_HOME")
+            finally:
+                util._resolve_home.cache_clear()
+
 if __name__ == "__main__":
     unittest.main()

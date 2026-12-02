@@ -47,8 +47,17 @@ def _write(path: Path, data: bytes) -> None:
     path.write_bytes(data)
 
 
+HOME_NAME = "CyberpunkForge"
+
+
 def check(local: Path | None = None, package_api=package_name, write=_write) -> str | None:
-    """Why writes under local would be redirected, or None when they land where they say."""
+    """Why the forge's writes under local would be redirected, or None when they land where they say.
+
+    Flexible virtualization (observed on this machine): a NEW item directly under
+    %LOCALAPPDATA% goes to the package cache, but writes inside a folder that
+    already exists there land in place. So the probe goes where the forge writes:
+    inside <local>/CyberpunkForge when it exists, else at <local> itself.
+    """
     if local is None:
         if os.name != "nt" or not os.environ.get("LOCALAPPDATA"):
             return None
@@ -59,13 +68,16 @@ def check(local: Path | None = None, package_api=package_name, write=_write) -> 
     parts = [p.lower() for p in local.parts]
     if "packages" in parts and "localcache" in parts:
         return f"{local} is inside a package's LocalCache"
-    probe = local / f".cpforge-redirect-probe-{os.getpid()}-{uuid.uuid4().hex[:8]}"
+    home = local / HOME_NAME
+    where = home if home.is_dir() else local
+    probe = where / f".cpforge-redirect-probe-{os.getpid()}-{uuid.uuid4().hex[:8]}"
+    rel = probe.relative_to(local).as_posix()
     try:
         write(probe, b"cpforge appdata redirect probe; safe to delete\n")
     except OSError:
         return None  # cannot write at all: the installer's own write will fail loudly
     try:
-        hits = sorted((local / "Packages").glob(f"*/LocalCache/Local/{probe.name}"))
+        hits = sorted((local / "Packages").glob(f"*/LocalCache/Local/{rel}"))
     except OSError:
         hits = []  # cannot look: no evidence of a redirect
     # Unlink through the path the process sees first (under redirection that removes the redirected file),
@@ -75,7 +87,10 @@ def check(local: Path | None = None, package_api=package_name, write=_write) -> 
             p.unlink()
         except OSError:
             pass
-    return f"writes to {local} land in {hits[0].parents[2]}" if hits else None
+    if not hits:
+        return None
+    pkg = next((p for p in hits[0].parents if p.parent.name.lower() == "packages"), hits[0].parent)
+    return f"writes to {where} land in {pkg}"
 
 
 def message(why: str) -> str:

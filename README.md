@@ -62,11 +62,15 @@ skill folders it finds. An existing copy is backed up first, under
 `-NoAgentIntegration` do what they say. `Uninstall.ps1` reverses it. To run
 without installing, use `cpforge.cmd <command>` from the folder.
 
-Run the installer from an ordinary terminal. A shell started by a packaged
-(MSIX) app such as the Claude desktop app can have its AppData writes
-redirected into that app's private folder, where nothing else sees them; the
-installer detects this and stops with a one-line explanation instead of
-installing there. `cpforge doctor` reports the same under `home`.
+Run the first install from an ordinary terminal. A shell started by a packaged
+(MSIX) app such as the Claude desktop app has new AppData folders redirected
+into that app's private folder, where nothing else sees them; the installer
+detects this and stops with a one-line explanation instead. Once
+`%LOCALAPPDATA%\CyberpunkForge` exists, writes into it land in place from any
+shell, so later updates and normal use work from there too. If cpforge runs in
+such a shell before the folder exists, it keeps its data in
+`%USERPROFILE%\.cyberpunk-forge` instead and `cpforge doctor` shows
+`home: fallback` with the fix.
 
 Then:
 

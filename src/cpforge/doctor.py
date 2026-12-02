@@ -24,15 +24,23 @@ def run(game_arg: str | None = None, require_game: bool = False) -> tuple[dict, 
     # 0. forge home: under MSIX virtualization (a shell the Claude desktop app started) index, build
     # dependencies and logs written here land in the package's LocalCache, unseen by other programs.
     from . import appdata_guard
+    from .util import home_status
     home = home_dir()
     local = os.environ.get("LOCALAPPDATA")
-    try:
-        # Only a home inside %LOCALAPPDATA% can be virtualized; the probe is written there and nowhere else.
-        under = bool(local) and os.path.normcase(str(home)).startswith(os.path.normcase(local.rstrip("\\/")) + os.sep)
-        why = appdata_guard.check(Path(local)) if under and Path(local).is_dir() else None
-        report["home"] = {"status": "redirected" if why else "ok", "path": str(home)}
-    except OSError as e:
-        why, report["home"] = None, {"status": "unknown", "path": str(home), "error": str(e)}
+    status = home_status()
+    why = None
+    if status["status"] == "fallback":
+        # home_dir() already moved off AppData because creating it there would have been redirected.
+        report["home"] = {"path": str(home), **status}
+    else:
+        try:
+            # Only a home inside %LOCALAPPDATA% can be virtualized; the probe goes inside the forge's AppData folder, or the AppData root while that folder is missing.
+            under = bool(local) and os.path.normcase(str(home)).startswith(
+                os.path.normcase(local.rstrip("\\/")) + os.sep)
+            why = appdata_guard.check(Path(local)) if under and Path(local).is_dir() else None
+            report["home"] = {"status": "redirected" if why else "ok", "path": str(home)}
+        except OSError as e:
+            report["home"] = {"status": "unknown", "path": str(home), "error": str(e)}
     if why:
         report["home"].update(reason=why, fix="run cpforge (and Install.ps1) from a terminal the Claude desktop "
                                               "app did not start, or set CPFORGE_HOME outside AppData")

@@ -1,13 +1,30 @@
 # STATE
 
-Version: **0.7.1** (2026-12-01)
-Last known good release: 0.7.1 (v0.7.1, 06c5691)
+Version: **0.7.2** (2026-12-01)
+Last known good release: 0.7.1 (v0.7.1, 06c5691) until v0.7.2 is published
 
 ## Goal
 
 A local, agent-friendly toolkit for every kind of Cyberpunk 2077 mod:
 redscript, CET, TweakXL, ArchiveXL, RED4ext, Input Loader, Mod Settings,
 Audioware, REDmod. Facts come from the installed game.
+
+## Done (0.7.2) - runtime home never lands in the package cache
+
+- Measured (agent shell writes, Terminal panel reads): with the real
+  %LOCALAPPDATA%\CyberpunkForge present, a new file in logs\, an append to
+  cpforge.log and a new subfolder all landed in the real folder; nothing in
+  the package cache. A new file directly under %LOCALAPPDATA% is redirected
+  (guard probe, exit 4 in 0.7.1). Probe files removed afterwards.
+- appdata_guard probes inside the home when it exists (0.7.1 probed the root
+  and blocked agent-shell installs that would have landed correctly).
+- util.home_dir(): if the AppData home is missing and creating it would be
+  redirected, use %USERPROFILE%\.cyberpunk-forge; home_status() / doctor
+  report `fallback` with reason and fix. Real check with a non-existent home
+  name: agent shell -> fallback to %USERPROFILE%\.cyberpunk-forge; Terminal
+  panel -> stays in AppData; real home -> ok on both, guard null on both.
+  101 tests (7 new). Verifier: Linux skips, stale package-cache copy forces the
+  probe, a failing check never breaks home_dir(), doc wording - fixed.
 
 ## Done (0.7.1) - MSIX AppData redirect repair
 
@@ -40,9 +57,8 @@ Audioware, REDmod. Facts come from the installed game.
   Dependabot 0, secret 0. Installed from the Terminal panel (94 tests); from
   Z:\tmp: `cpforge --help` exit 0, `cpforge doctor` 0.7.1 ok (home ok, game 2.5),
   exit 0; no redirected CyberpunkForge folder in the package cache.
-- Open: cpforge run from an agent shell the desktop app started still writes
-  its index, logs and build deps into the package cache (doctor there reports
-  home: redirected). Install and uninstall from the Terminal panel.
+- (Superseded by 0.7.2: with the real home present, agent-shell writes land in
+  place; see the 0.7.2 section above.)
 
 ## Done (0.7.0) - redscript 1.0 compile, SDK pin a34f0ad
 
