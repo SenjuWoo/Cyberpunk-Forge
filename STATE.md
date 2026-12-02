@@ -1,7 +1,7 @@
 # STATE
 
 Version: **0.7.1** (2026-12-01)
-Last known good release: 0.7.0 (v0.7.0, ac7e03d) until v0.7.1 is published
+Last known good release: 0.7.1 (v0.7.1, 06c5691)
 
 ## Goal
 
@@ -32,6 +32,17 @@ Audioware, REDmod. Facts come from the installed game.
   `cpforge doctor` exit 0, home ok. Redirected copy then copied to
   Z:\tmp\cpforge-msix\redirected-backup-20261201 (counts and bytes equal) and
   deleted from LocalCache.
+
+- Released: CI (9 jobs; the install job runs Install twice + Uninstall through
+  the guard) green on 06c5691; tag v0.7.1 published by the Release workflow;
+  downloaded zip SHA-256 30cea0b3...14088e = GitHub digest = .sha256 asset =
+  local `TZ=UTC git archive` of 06c5691. Open alerts: code scanning 0,
+  Dependabot 0, secret 0. Installed from the Terminal panel (94 tests); from
+  Z:\tmp: `cpforge --help` exit 0, `cpforge doctor` 0.7.1 ok (home ok, game 2.5),
+  exit 0; no redirected CyberpunkForge folder in the package cache.
+- Open: cpforge run from an agent shell the desktop app started still writes
+  its index, logs and build deps into the package cache (doctor there reports
+  home: redirected). Install and uninstall from the Terminal panel.
 
 ## Done (0.7.0) - redscript 1.0 compile, SDK pin a34f0ad
 
