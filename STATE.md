@@ -1,7 +1,7 @@
 # STATE
 
 Version: **0.7.2** (2026-12-01)
-Last known good release: 0.7.1 (v0.7.1, 06c5691) until v0.7.2 is published
+Last known good release: 0.7.2 (v0.7.2, 1c7cd0a)
 
 ## Goal
 
@@ -25,6 +25,14 @@ Audioware, REDmod. Facts come from the installed game.
   panel -> stays in AppData; real home -> ok on both, guard null on both.
   101 tests (7 new). Verifier: Linux skips, stale package-cache copy forces the
   probe, a failing check never breaks home_dir(), doc wording - fixed.
+
+- Released: CI 9/9 (Linux cells run the Windows-only home tests as skips)
+  green on 1c7cd0a; tag v0.7.2 published; zip SHA-256 172e595e...5a5213 =
+  GitHub digest = .sha256 asset = local `TZ=UTC git archive`. Alerts 0/0/0.
+  Installed from the Terminal panel (101 tests); from Z:\tmp `cpforge --help`
+  exit 0, `cpforge doctor` 0.7.2 ok (home ok), exit 0. The agent-shell doctor
+  run at 21:05:26 is in the real logs\cpforge.log; no package-cache copy and no
+  fallback folder exist.
 
 ## Done (0.7.1) - MSIX AppData redirect repair
 
