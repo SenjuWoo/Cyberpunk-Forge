@@ -1,12 +1,26 @@
 [CmdletBinding()]
 param(
   [switch]$RemoveCache,
-  [switch]$KeepSkill
+  [switch]$KeepSkill,
+  [switch]$SkipRedirectCheck
 )
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 $home_ = Join-Path $env:LOCALAPPDATA 'CyberpunkForge'
 $binDir = Join-Path $home_ 'bin'
+
+# Under MSIX package virtualization (a shell the Claude desktop app started) the
+# removal would hit the package's redirected copy, not the real install.
+if (-not $SkipRedirectCheck) {
+  $py = Get-Command python -ErrorAction SilentlyContinue
+  if (-not $py) {
+    Write-Host 'Stopped: python was not found, so the AppData redirect check (src\cpforge\appdata_guard.py) could not run. Rerun with -SkipRedirectCheck from a terminal the Claude desktop app did not start.'
+    exit 4
+  }
+  $why = & $py.Source -I (Join-Path $root 'src\cpforge\appdata_guard.py')
+  if ($LASTEXITCODE -eq 4) { Write-Host $why; exit 4 }
+  if ($LASTEXITCODE -ne 0) { Write-Host "Stopped: the AppData redirect check failed ($LASTEXITCODE). Rerun with -SkipRedirectCheck from a terminal the Claude desktop app did not start."; exit 4 }
+}
 
 $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
 if ($userPath) {

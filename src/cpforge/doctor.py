@@ -5,6 +5,7 @@ import json
 import os
 import platform
 import sys
+from pathlib import Path
 
 from . import __version__
 from . import index as idxmod
@@ -20,6 +21,21 @@ def run(game_arg: str | None = None, require_game: bool = False) -> tuple[dict, 
     report: dict = {"forge": {"version": __version__, "python": platform.python_version(), "platform": sys.platform,
                               "home": str(home_dir())}}
     problems = []
+    # 0. forge home: under MSIX virtualization (a shell the Claude desktop app started) index, build
+    # dependencies and logs written here land in the package's LocalCache, unseen by other programs.
+    from . import appdata_guard
+    home = home_dir()
+    local = os.environ.get("LOCALAPPDATA")
+    try:
+        # Only a home inside %LOCALAPPDATA% can be virtualized; the probe is written there and nowhere else.
+        under = bool(local) and os.path.normcase(str(home)).startswith(os.path.normcase(local.rstrip("\\/")) + os.sep)
+        why = appdata_guard.check(Path(local)) if under and Path(local).is_dir() else None
+        report["home"] = {"status": "redirected" if why else "ok", "path": str(home)}
+    except OSError as e:
+        why, report["home"] = None, {"status": "unknown", "path": str(home), "error": str(e)}
+    if why:
+        report["home"].update(reason=why, fix="run cpforge (and Install.ps1) from a terminal the Claude desktop "
+                                              "app did not start, or set CPFORGE_HOME outside AppData")
     # 1. CLI / toolchain
     py_ok = sys.version_info >= (3, 10)
     try:

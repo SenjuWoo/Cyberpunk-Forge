@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.7.1 - 2026-12-01
+
+- `Install.ps1` and `Uninstall.ps1` stop before touching AppData when the
+  shell's AppData writes are redirected by MSIX package virtualization (a shell
+  the Claude desktop app started). There, the launcher, index and build
+  dependencies landed in `%LOCALAPPDATA%\Packages\<package>\LocalCache\Local`:
+  the forge looked installed inside the app and was missing everywhere else.
+  The installer now prints one line saying to run it from a terminal the app
+  did not start, and exits 4.
+- The check (`appdata_guard.py`, standard library only) uses the package API,
+  the path, and a probe file: the package API alone reported "no package" in
+  an agent shell whose writes were still redirected.
+- `cpforge doctor` has a `home` section (checked only when the forge home is
+  under `%LOCALAPPDATA%`): `ok`, or `redirected` with the reason
+  and the fix.
+
 ## 0.7.0 - 2026-12-01
 
 - `cpforge compile` and `check --compile` work with redscript 1.0. They now

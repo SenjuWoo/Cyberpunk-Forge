@@ -1328,5 +1328,86 @@ class LauncherTests(unittest.TestCase):
         self.assertNotEqual(r.returncode, 0, r.stderr)
 
 
+
+
+class AppDataRedirectTests(unittest.TestCase):
+    r"""MSIX package virtualization: AppData writes from a process the Claude desktop app
+    started can land in %LOCALAPPDATA%\Packages\<pkg>\LocalCache\Local, invisible to
+    every other program. The installer must refuse instead of installing there."""
+
+    def setUp(self):
+        from cpforge import appdata_guard
+        self.g = appdata_guard
+        self.tmp = Path(tempfile.mkdtemp(prefix="cpforge-guard-"))
+        self.local = self.tmp / "Local"
+        self.cache = self.local / "Packages/Claude_test/LocalCache/Local"
+        self.cache.mkdir(parents=True)
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_unredirected_local_passes_and_leaves_no_probe(self):
+        self.assertIsNone(self.g.check(self.local, package_api=lambda: None))
+        self.assertEqual([p.name for p in self.local.iterdir()], ["Packages"])
+
+    def test_redirected_write_is_detected(self):
+        def redirected_write(path, data):
+            # What virtualization does: the write lands in the package's LocalCache.
+            target = self.cache / path.relative_to(self.local)
+            target.write_bytes(data)
+        why = self.g.check(self.local, package_api=lambda: None, write=redirected_write)
+        self.assertIn("Claude_test", why)
+        self.assertEqual(list(self.cache.iterdir()), [])  # probe cleaned up
+
+    def test_packaged_process_is_detected(self):
+        self.assertIn("Claude_x", self.g.check(self.local, package_api=lambda: "Claude_x_1.0_x64__abc"))
+
+    def test_local_inside_a_package_cache_is_detected(self):
+        self.assertIsNotNone(self.g.check(self.cache, package_api=lambda: None))
+
+    def test_message_names_the_fix(self):
+        self.assertIn("run this installer from a terminal the Claude desktop app did not start", self.g.message("x"))
+
+    def test_guard_is_standalone(self):
+        src = (ROOT / "src/cpforge/appdata_guard.py").read_text(encoding="utf-8")
+        self.assertNotIn("from .", src)
+
+    def test_installers_run_the_guard_before_any_appdata_write(self):
+        for name, first_write in (("Install.ps1", "New-Item -ItemType Directory -Force -Path $binDir"),
+                                  ("Uninstall.ps1", "[Environment]::SetEnvironmentVariable")):
+            src = (ROOT / name).read_text(encoding="utf-8")
+            self.assertIn("appdata_guard.py", src, name)
+            self.assertLess(src.index("appdata_guard.py"), src.index(first_write), name)
+            self.assertIn("exit 4", src, name)
+
+    def test_glob_failure_cleans_the_probe_and_is_no_evidence(self):
+        from unittest import mock
+        with mock.patch.object(Path, "glob", side_effect=PermissionError("denied")):
+            self.assertIsNone(self.g.check(self.local, package_api=lambda: None))
+        self.assertEqual([p.name for p in self.local.iterdir()], ["Packages"])
+
+    def _doctor(self, home, local, check=None):
+        from unittest import mock
+        from cpforge import doctor
+        env = {"CPFORGE_HOME": str(home), "LOCALAPPDATA": str(local)}
+        with mock.patch.dict(os.environ, env):
+            if check:
+                with mock.patch.object(self.g, "check", check):
+                    return doctor.run()[0]
+            return doctor.run()[0]
+
+    def test_doctor_home_outside_appdata_is_ok_and_writes_no_probe(self):
+        outside = self.tmp / "elsewhere"
+        outside.mkdir()
+        rep = self._doctor(outside / "forge", self.local, check=lambda *a, **k: self.fail("probed"))
+        self.assertEqual(rep["home"]["status"], "ok")
+        self.assertEqual(list(outside.iterdir()), [])
+
+    def test_doctor_reports_a_redirected_home(self):
+        rep = self._doctor(self.local / "CyberpunkForge", self.local, check=lambda *a, **k: "writes land in X")
+        self.assertEqual(rep["home"]["status"], "redirected")
+        self.assertEqual(rep["home"]["reason"], "writes land in X")
+        self.assertIn("terminal the Claude desktop app did not start", rep["home"]["fix"])
+
 if __name__ == "__main__":
     unittest.main()

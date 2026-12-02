@@ -1,13 +1,37 @@
 # STATE
 
-Version: **0.7.0** (2026-12-01)
-Last known good release: 0.7.0 (v0.7.0, ac7e03d)
+Version: **0.7.1** (2026-12-01)
+Last known good release: 0.7.0 (v0.7.0, ac7e03d) until v0.7.1 is published
 
 ## Goal
 
 A local, agent-friendly toolkit for every kind of Cyberpunk 2077 mod:
 redscript, CET, TweakXL, ArchiveXL, RED4ext, Input Loader, Mod Settings,
 Audioware, REDmod. Facts come from the installed game.
+
+## Done (0.7.1) - MSIX AppData redirect repair
+
+- Cause: installs run from shells the Claude desktop app (MSIX package
+  Claude_pzs8sxrjxfjjc) started wrote %LOCALAPPDATA% into
+  Packages\Claude_pzs8sxrjxfjjc\LocalCache\Local\CyberpunkForge. Seen from the
+  app's Terminal panel (unpackaged): real home had only logs\cpforge.log
+  (509 B); the redirected copy had bin\cpforge.cmd, deps\ (10,674 files, the
+  RED4ext.SDK fetch), index\3.0.88.46235\index.json.gz (3.8 MB), logs\cpforge.log
+  (66 KB) and skill-backup\ (2 old SKILL.md copies) - 10,679 files, 233,345,762
+  bytes. The agent shell reported "no package" from GetCurrentPackageFullName
+  yet resolved both paths to the same file ID (merged view).
+- Guard: src/cpforge/appdata_guard.py (package API + path + write probe);
+  Install.ps1 and Uninstall.ps1 run it before any AppData write and exit 4 with
+  one line (Uninstall also stops when the check cannot run, unless -SkipRedirectCheck); doctor has a `home` section, probed only when the home is under %LOCALAPPDATA%. 10 tests, written failing first; verifier findings (probe cleanup on glob error, tests after __main__, Uninstall fail-open, doctor probe outside AppData) fixed.
+  Agent shell: guard exit 4, Install.ps1 exit 4, launcher untouched.
+- Repair from the Terminal panel: real home backed up, Install.ps1 exit 0
+  (92 tests), restored the index and the redirected log history (as
+  logs\cpforge-msix-redirected.log); deps\ not restored (cpforge build
+  re-fetches), skill-backup\ not restored (old skill copies, in git history).
+  From Z:\tmp with the redirected copy renamed away: `cpforge --help` exit 0,
+  `cpforge doctor` exit 0, home ok. Redirected copy then copied to
+  Z:\tmp\cpforge-msix\redirected-backup-20261201 (counts and bytes equal) and
+  deleted from LocalCache.
 
 ## Done (0.7.0) - redscript 1.0 compile, SDK pin a34f0ad
 

@@ -32,6 +32,12 @@ if (-not $py) { throw 'Python 3.10+ was not found on PATH. Install it from pytho
 & $py.Source -c "import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)"
 if ($LASTEXITCODE -ne 0) { throw 'Python 3.10 or newer is required.' }
 
+# A process the Claude desktop app (an MSIX package) started may have its AppData
+# writes redirected into the package's LocalCache, where no other program sees them.
+$why = & $py.Source -I (Join-Path $root 'src\cpforge\appdata_guard.py')
+if ($LASTEXITCODE -eq 4) { Write-Host $why; exit 4 }
+if ($LASTEXITCODE -ne 0) { throw "AppData redirect check failed ($LASTEXITCODE)" }
+
 $venv = Join-Path $root '.venv'
 $vpy = Join-Path $venv 'Scripts\python.exe'
 if (-not (Test-Path $vpy)) {
