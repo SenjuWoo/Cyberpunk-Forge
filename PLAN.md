@@ -8,24 +8,24 @@ commit and exit code.
 
 | ID | Task | Status | Depends on | Verify | Evidence |
 |---|---|---|---|---|---|
-| A1 | Installed `cpforge` survives a moved or renamed checkout: `cpforge.cmd` always runs this checkout's `src`, the AppData launcher calls it, doctor reports a launcher that points elsewhere | pending | - | cmd:python tests/gate.py --quick | - |
-| A2 | `api diff --project` judges hooks against the full removal lists, not the `--limit` cut | pending | - | cmd:python tests/run_tests.py | - |
-| A3 | `undeploy`, `deploy` and `bump` refuse receipt or manifest paths that leave the game folder or the project | pending | - | cmd:python tests/run_tests.py | - |
-| A4 | Install/Uninstall edit the user PATH without expanding `%VAR%` entries (REG_EXPAND_SZ kept) | pending | - | cmd:python tests/run_tests.py | - |
-| A5 | A wrong command line answers with JSON on stdout (error, closest command, usage), exit 2, empty stderr | pending | - | cmd:python tests/run_tests.py | - |
-| B1 | Invocation log: bounded size, records the error text of a failed run | pending | - | cmd:python tests/run_tests.py | - |
-| B2 | Doctor says when installed scripts changed since the index was built | pending | C2 | cmd:python tests/run_tests.py | - |
-| B3 | Install from a shell an MSIX app started creates the real AppData folder (WMI) instead of stopping | pending | A4 | cmd:python tests/run_tests.py | - |
-| B4 | `package`, `bump` and the installer keep current plus one rollback and report what they removed | pending | - | cmd:python tests/run_tests.py | - |
-| B5 | `uabs-companion.json`; RED4ext.SDK pin in one lock file checked by a test | pending | - | cmd:python tests/run_tests.py | - |
-| B6 | One gate (`tests/gate.py`, `--quick`) run locally and by CI, ending in a `failures` list; release publishes a manifest | pending | - | cmd:python tests/gate.py | - |
-| C1 | Installed TweakXL YAML: libyaml loader plus a per-file cache in the forge home (`tweak show`, `conflicts`, `check`) | pending | - | cmd:python tests/gate.py --quick | - |
-| C2 | Index stored in sections and loaded on demand; doctor and `api versions` read the small header only | pending | - | cmd:python tests/run_tests.py | - |
-| C3 | Cold start: nothing imported or scanned before a command needs it | pending | - | cmd:python tests/gate.py --quick | - |
-| C4 | `--compact` and `--pick <path>` on every command (smaller output for agents) | pending | A5 | cmd:python tests/run_tests.py | - |
-| D1 | `cpforge verify [--quick]` for a project: every check, one `failures` list | pending | C1 | cmd:python tests/run_tests.py | - |
-| D2 | `cpforge new` starts the project as a Git repository | pending | - | cmd:python tests/run_tests.py | - |
-| D3 | CI matrix on current Pythons (3.15 added); docs, skill, STATE trimmed and in step | pending | all | cmd:python tests/gate.py | - |
+| A1 | Installed `cpforge` survives a moved or renamed checkout: `cpforge.cmd` always runs this checkout's `src`, the AppData launcher calls it, doctor reports a launcher that points elsewhere | complete | - | cmd:python tests/gate.py --quick | cmd:python tests/gate.py --quick @ 5962c9e exit=0 |
+| A2 | `api diff --project` judges hooks against the full removal lists, not the `--limit` cut | complete | - | cmd:python tests/run_tests.py | cmd:python tests/run_tests.py @ 5962c9e exit=0 |
+| A3 | `undeploy`, `deploy` and `bump` refuse receipt or manifest paths that leave the game folder or the project | complete | - | cmd:python tests/run_tests.py | cmd:python tests/run_tests.py @ 5962c9e exit=0 |
+| A4 | Install/Uninstall edit the user PATH without expanding `%VAR%` entries (REG_EXPAND_SZ kept) | complete | - | cmd:python tests/run_tests.py | cmd:python tests/run_tests.py @ 5962c9e exit=0 |
+| A5 | A wrong command line answers with JSON on stdout (error, closest command, usage), exit 2, empty stderr | complete | - | cmd:python tests/run_tests.py | cmd:python tests/run_tests.py @ 5962c9e exit=0 |
+| B1 | Invocation log: bounded size, records the error text of a failed run | complete | - | cmd:python tests/run_tests.py | cmd:python tests/run_tests.py @ 5962c9e exit=0 |
+| B2 | Doctor says when installed scripts changed since the index was built | complete | C2 | cmd:python tests/run_tests.py | cmd:python tests/run_tests.py @ 5962c9e exit=0 |
+| B3 | Install from a shell an MSIX app started creates the real AppData folder (WMI) instead of stopping | complete | A4 | cmd:python tests/run_tests.py | cmd:python tests/run_tests.py @ 5962c9e exit=0 |
+| B4 | `package`, `bump` and the installer keep current plus one rollback and report what they removed | complete | - | cmd:python tests/run_tests.py | cmd:python tests/run_tests.py @ 5962c9e exit=0 |
+| B5 | `uabs-companion.json`; RED4ext.SDK pin in one lock file checked by a test | complete | - | cmd:python tests/run_tests.py | cmd:python tests/run_tests.py @ 5962c9e exit=0 |
+| B6 | One gate (`tests/gate.py`, `--quick`) run locally and by CI, ending in a `failures` list; release publishes a manifest | complete | - | cmd:python tests/gate.py | cmd:python tests/gate.py @ 5962c9e exit=0 |
+| C1 | Installed TweakXL YAML: libyaml loader plus a per-file cache in the forge home (`tweak show`, `conflicts`, `check`) | complete | - | cmd:python tests/gate.py --quick | cmd:python tests/gate.py --quick @ 5962c9e exit=0 |
+| C2 | Index stored in sections and loaded on demand; doctor and `api versions` read the small header only | complete | - | cmd:python tests/run_tests.py | cmd:python tests/run_tests.py @ 5962c9e exit=0 |
+| C3 | Cold start: nothing imported or scanned before a command needs it | complete | - | cmd:python tests/gate.py --quick | cmd:python tests/gate.py --quick @ 5962c9e exit=0 |
+| C4 | `--compact` and `--pick <path>` on every command (smaller output for agents) | complete | A5 | cmd:python tests/run_tests.py | cmd:python tests/run_tests.py @ 5962c9e exit=0 |
+| D1 | `cpforge verify [--quick]` for a project: every check, one `failures` list | complete | C1 | cmd:python tests/run_tests.py | cmd:python tests/run_tests.py @ 5962c9e exit=0 |
+| D2 | `cpforge new` starts the project as a Git repository | complete | - | cmd:python tests/run_tests.py | cmd:python tests/run_tests.py @ 5962c9e exit=0 |
+| D3 | CI matrix on current Pythons (3.15 added); docs, skill, STATE trimmed and in step | complete | all | cmd:python tests/gate.py | cmd:python tests/gate.py @ 5962c9e exit=0 |
 | D4 | Release 0.8.0: push, CI green on the commit, tag, asset hashes, install, doctor | pending | all | cmd:cpforge doctor | - |
 
 ## Decisions (findings behind the rows)
@@ -66,8 +66,11 @@ suite 101/101 in 8.8 s; installed `cpforge` exit 127.
   that touches it; doctor loads it to print eight counts (1.05 s);
   `stored_versions` loads every stored index in full. The tweak section alone
   loads in 71 ms.
-- **C3** `--version` 135 ms against 43 ms for bare Python; first `home_dir()`
-  call 158-252 ms (glob over 123 package folders).
+- **C3** `--version` 135 ms against 43 ms for bare Python. Cause (profiled):
+  argparse builds a help formatter per `add_argument` and `add_subparsers`
+  (imports shutil and, on 3.14, the colour theme), for all 27 subcommands.
+  The `home_dir()` glob over the package folders costs 9 ms and stays: it is
+  the stale-copy check from 0.7.2.
 - Not defects after checking: archive scans (1,749 archives in 1.9 s),
   tweakdb.bin read (0.36 s), deterministic package, compile driver.
 - Researched 2026-12-03 (GitHub releases): redscript 1.0.4, RED4ext 1.31.1,
@@ -93,6 +96,11 @@ suite 101/101 in 8.8 s; installed `cpforge` exit 127.
   mesh buffer, not in the JSON).
 - Field-type check for `.tweak` and YAML values against the record schema.
 - Scratch compile of the templates on redscript 1.0.4 (tested on 1.0.2).
+- Redscript version in `doctor` without a compile (the DLL has no version
+  resource; the C API may expose one).
+- Verifier notes kept as low: the no-libyaml tab fallback leaves a line with an
+  apostrophe in an unquoted value unreadable; two first reads of a schema-3
+  index at the same moment can make one of them report "unreadable" once.
 
 ## Not planned
 
