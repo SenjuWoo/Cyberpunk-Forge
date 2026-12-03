@@ -71,7 +71,7 @@ class Gate:
                            "seconds": round(time.time() - t, 2)})
 
     def fail(self, check: str, file, cause: str) -> None:
-        self.failures.append({"check": check, "file": file, "cause": str(cause).strip()[:400]})
+        self.failures.append({"check": check, "file": file, "cause": str(cause).strip()[:900]})
 
 
 def suite(g: Gate):
@@ -82,10 +82,19 @@ def suite(g: Gate):
     g.numbers["suite"] = ran
     if r.returncode == 0:
         return
-    bad = [ln for ln in lines if ln.startswith(("FAIL:", "ERROR:"))]
-    for ln in bad or [ran or "the suite did not run"]:
-        test = ln.split("(")[-1].rstrip(")") if "(" in ln else None
-        g.fail("suite", test, ln)
+    bad = [i for i, ln in enumerate(lines) if ln.startswith(("FAIL:", "ERROR:"))]
+    for i in bad:
+        # unittest prints the traceback after the header; its last lines say what was wrong
+        block = []
+        for ln in lines[i + 2:]:
+            if ln.startswith(("=====", "-----", "Ran ")):
+                break
+            block.append(ln.strip())
+        why = " | ".join([b for b in block if b][-3:])
+        test = lines[i].split("(")[-1].rstrip(")") if "(" in lines[i] else None
+        g.fail("suite", test, f"{lines[i].split(' (')[0]}: {why}")
+    if not bad:
+        g.fail("suite", None, ran or "the suite did not run: " + " | ".join(lines[-3:]))
 
 
 def command_line(g: Gate):

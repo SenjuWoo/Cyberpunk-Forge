@@ -70,9 +70,11 @@ function Get-ForgeTreeHashes {
   param([string]$Dir)
   $base = (Resolve-Path -LiteralPath $Dir).ProviderPath.TrimEnd('\')
   $map = @{}
-  foreach ($f in (Get-ChildItem -LiteralPath $base -Recurse -File -Force)) {
-    $rel = $f.FullName.Substring($base.Length).TrimStart('\').ToLowerInvariant()
-    $map[$rel] = (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash
+  # EnumerateFiles returns paths that start with the string it was given, so the relative name is
+  # exact even when $Dir is an 8.3 short path (Get-ChildItem would return long names).
+  foreach ($full in [IO.Directory]::EnumerateFiles($base, '*', [IO.SearchOption]::AllDirectories)) {
+    $rel = $full.Substring($base.Length).TrimStart('\').ToLowerInvariant()
+    $map[$rel] = (Get-FileHash -LiteralPath $full -Algorithm SHA256).Hash
   }
   return $map
 }
