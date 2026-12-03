@@ -63,7 +63,10 @@
   with tabs expanded.
 - **Paths read from files are confined** (0.8.0). A receipt or manifest travels
   with a project folder; a path from one is never followed outside the game
-  folder or the project (`util.inside`).
+  folder or the project (`util.inside`). The check is on the path as written:
+  a link or junction inside the game folder is the user's own layout (mod
+  managers build them), so a path through one is followed and the link itself
+  is never removed.
 - **Current plus one rollback** (0.8.0). Packages, known-good zips and skill
   backups keep the newest earlier copy and remove the rest, and say what they
   removed. Git and tags hold the history.

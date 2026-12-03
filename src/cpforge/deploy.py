@@ -182,6 +182,9 @@ def _remove(root: Path, game_root: Path, entries: list[dict]) -> dict:
             # The original this file replaced cannot be put back: say so instead of dropping it silently.
             lost.append({"path": e["path"], "backup": e["backup"]})
             backup = None
+        if dest.is_dir():  # a receipt entry never names a folder; leave it and say so
+            kept.append(e["path"])
+            continue
         if dest.is_file():
             if sha256_file(dest) != e["sha256"]:
                 kept.append(e["path"])

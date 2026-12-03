@@ -26,6 +26,7 @@ from .util import ForgeError, home_dir, iter_files, load_json, read_text, record
 # 4: the same content stored in sections (meta.json, api.json.gz, tweaks.json.gz), each loaded when first used.
 INDEX_SCHEMA = 4
 SECTIONS = {"api": "api.json.gz", "tweak_records": "tweaks.json.gz"}
+SHAPE = {"api": {"classes": dict, "enums": dict, "globals": list, "hooks": list}, "tweak_records": {}}
 META = "meta.json"
 LEGACY = "index.json.gz"
 MODS = r"(?:(?:public|private|protected|final|static|native|abstract|importonly|import|const|cb|exec|quest|persistent|editable|instanceeditable|inline|override|unsafe|optional|out|event|latent|replicated|saved|rep|default|edit|inlined|safe|noexport|export|virtual|callback|mutable)\s+)*"
@@ -277,7 +278,7 @@ class Index(dict):
         try:
             with gzip.open(p, "rt", encoding="utf-8") as f:
                 data = json.load(f)
-            if not isinstance(data, dict):
+            if not isinstance(data, dict) or any(not isinstance(data.get(k), t) for k, t in SHAPE[key].items()):
                 raise ValueError("not an index section")
         except (OSError, EOFError, ValueError, zlib.error) as e:
             raise ForgeError(f"API index is unreadable ({e.__class__.__name__}): {p}", "run: cpforge index") from e

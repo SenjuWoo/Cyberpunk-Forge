@@ -383,6 +383,17 @@ class BadInputTests(Base):
             self.assertTrue(target.is_file() and receipt.is_file(), bad)
         receipt.write_text("{not json", encoding="utf-8")
         self.assertEqual(run_cli("undeploy", "--project", str(out))[0], 2)
+        # An entry that names a folder is left alone, even with a backup to "restore" over it.
+        b = out / ".cpforge/backup/b.txt"
+        b.parent.mkdir(parents=True, exist_ok=True)
+        b.write_text("x", encoding="utf-8")
+        folder = {"path": "r6", "sha256": "0" * 64, "backup": ".cpforge/backup/b.txt"}
+        receipt.write_text(json.dumps({**good, "files": good["files"] + [folder]}), encoding="utf-8")
+        code, d = run_cli("undeploy", "--project", str(out))
+        self.assertEqual((code, d["kept_changed"]), (0, ["r6"]), d)
+        self.assertTrue((self.game / "r6").is_dir())
+        deploy.deploy(out, self.game)
+        good = json.loads(receipt.read_text(encoding="utf-8"))
         # A receipt that only lost its project name still undeploys completely.
         good.pop("project")
         receipt.write_text(json.dumps(good), encoding="utf-8")
@@ -427,13 +438,21 @@ class BadInputTests(Base):
         index._CACHE.clear()
         code, r = run_cli("api", "search", "Player")
         self.assertEqual((code, r["fix"]), (2, "run: cpforge index"), r)
+        for section in ("{}", '{"classes": null, "enums": {}, "globals": [], "hooks": []}'):
+            with gzip.open(d / "api.json.gz", "wt", encoding="utf-8") as f:
+                f.write(section)
+            index._CACHE.clear()
+            self.assertEqual(run_cli("api", "search", "Player")[0], 2, section)
+            self.assertEqual(run_cli("conflicts", "--what", "scripts")[0], 2, section)
         # The installed-tweak cache: wrong shapes are ignored and rebuilt.
         p = self.game / "r6/tweaks/ModA/a.yaml"
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text("Items.A:\n  price: 1\n", encoding="utf-8")
         tweakdb.installed_scans(self.game)
         cache = next((self.home / "cache").glob("tweaks-*.json.gz"))
-        for files in ([1, 2], {"r6/tweaks/ModA/a.yaml": 7}, {"r6/tweaks/ModA/a.yaml": [1]}):
+        st = p.stat()
+        for files in ([1, 2], {"r6/tweaks/ModA/a.yaml": 7}, {"r6/tweaks/ModA/a.yaml": [1]},
+                      {"r6/tweaks/ModA/a.yaml": [st.st_size, st.st_mtime_ns, {}]}):
             with gzip.open(cache, "wt", encoding="utf-8") as f:
                 json.dump({"schema": tweakdb.SCAN_SCHEMA, "loader": tweakdb.yaml_loader()[2], "files": files}, f)
             tweakdb._SCANS.clear()

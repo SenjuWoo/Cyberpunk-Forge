@@ -275,7 +275,8 @@ def installed_scans(game_root: Path) -> dict[str, dict]:
         r = rel(Path(path), game_root)
         hit = old.get(r)
         if (isinstance(hit, list) and len(hit) == 3 and hit[0] == size and hit[1] == mtime
-                and isinstance(hit[2], dict) and not hit[2].get("retry")):
+                and isinstance(hit[2], dict) and not hit[2].get("retry")
+                and ("error" in hit[2] or all(isinstance(hit[2].get(k), list) for k in ("records", "touched", "sets")))):
             files[r] = hit
         else:
             files[r] = [size, mtime, scan_file(Path(path))]
