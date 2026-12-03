@@ -107,25 +107,32 @@ def _version_key(v: str) -> tuple:
 
 
 def _keep_one_rollback(dist: Path, m: dict) -> list[str]:
-    """dist/ keeps the package just built; dist/known-good keeps the newest earlier one. The rest goes.
+    """dist/ keeps the package just built; dist/known-good keeps the newest earlier version. Older ones go.
 
     Applies to the project's own dist folder only (not to --out), and only to
     files named <id>-<version>.zip / .zip.sha256 / .receipt.json.
     """
     import shutil
     current = m["version"]
+    if not SEMVER.match(current):
+        return []  # no order to go by: remove nothing
     kg = dist / "known-good"
     prefix = m["id"] + "-"
-    earlier = {f.name[len(prefix):-4]: f for d in (dist, kg) if d.is_dir() for f in d.glob(prefix + "*.zip")
-               if f.name[len(prefix):-4] != current and SEMVER.match(f.name[len(prefix):-4])}
-    keep_kg: set[str] = set()
+    found = {f.name[len(prefix):-4]: f for d in (dist, kg) if d.is_dir() for f in d.glob(prefix + "*.zip")
+             if SEMVER.match(f.name[len(prefix):-4])}
+    now = _version_key(current)
+    earlier = {v: f for v, f in found.items() if _version_key(v) < now}
+    # A package of a later version than the manifest's is not this build's to judge: it stays.
+    later = {v for v in found if _version_key(v) > now}
+    keep_kg = set(later)
     if earlier:
         best = max(earlier, key=_version_key)
-        keep_kg = {best}
+        keep_kg.add(best)
         if earlier[best].parent != kg:
             kg.mkdir(parents=True, exist_ok=True)
             shutil.copy2(earlier[best], kg / earlier[best].name)
-    return prune_packages(dist, m["id"], {current}) + ["known-good/" + n for n in prune_packages(kg, m["id"], keep_kg)]
+    return (prune_packages(dist, m["id"], {current} | later)
+            + ["known-good/" + n for n in prune_packages(kg, m["id"], keep_kg)])
 
 
 def validate(zpath: Path) -> dict:

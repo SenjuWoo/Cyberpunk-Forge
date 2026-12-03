@@ -22,8 +22,11 @@ Fixed
 - A wrong command line printed argparse usage on stderr. It now answers like
   every other failure: JSON on stdout with the error, the closest command
   (`did_you_mean`), the usage line and a `fix`; exit 2.
-- 17 installed TweakXL files that indent with tabs were silently skipped by
-  `tweak show`, `conflicts` and `check`; they are read now.
+- Installed TweakXL files that put a tab after a value (16 of 1,764 on the test
+  install) were skipped as unreadable by `tweak show`, `conflicts` and `check`;
+  they are read now, the way the game reads them.
+- A damaged or hand-edited deploy receipt, index file or cache file is a named
+  failure with a `fix` (exit 2) or is rebuilt, never an internal error.
 
 Faster
 
@@ -48,7 +51,11 @@ Added
   result (`cpforge doctor --pick game.version.patch`) or the JSON without
   indentation.
 - `cpforge new` starts the project as a Git repository with a first commit
-  (`--no-git` to skip); `bump` names the tag to create.
+  (`--no-git` to skip; skipped when the folder already had files or belongs to
+  a repository); `bump` names the tag to create. The package receipt records
+  the commit it was built from (`source`).
+- `capabilities` lists `--pick` and `--compact` under `global`.
+- `uabs-companion.json` describes the forge to the companion tool bundle.
 - `doctor` reports when installed scripts changed since the index was built,
   and whether the fast YAML parser is in use.
 - `package`, `bump` and the installer keep the current result plus one

@@ -109,14 +109,16 @@ def emit(value, compact: bool = False) -> None:
 
 
 def inside(root: Path, relpath, what: str) -> Path:
-    """root/relpath, refused when it would leave root (`..`, an absolute path, another drive).
+    """root/relpath, refused unless it names something below root (`..`, an absolute path, another drive, root itself).
 
     Receipts and manifests travel with a project folder; a path taken from one is
-    never followed outside the folder it belongs to.
+    never followed outside the folder it belongs to. The check is on the path as
+    written: links and junctions inside root are the user's own layout (mod
+    managers use them) and are not followed here.
     """
-    base = Path(root).resolve()
-    target = (base / str(relpath)).resolve()
-    if target != base and base not in target.parents:
+    base = Path(os.path.abspath(root))
+    target = Path(os.path.abspath(os.path.join(base, str(relpath))))
+    if not isinstance(relpath, (str, os.PathLike)) or not str(relpath).strip() or base not in target.parents:
         raise ForgeError(f"{what} points outside {base}: {relpath}",
                          f"paths there are relative to {base} (for example r6/scripts/MyMod/MyMod.reds); "
                          "inspect or delete the file that names it")

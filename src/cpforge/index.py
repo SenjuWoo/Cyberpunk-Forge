@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import gzip
 import json
+import os
 import re
 import time
 import zlib
@@ -234,21 +235,25 @@ def mod_scripts_fingerprint(game_root: Path) -> dict:
 def staleness(game_root: Path, meta: dict) -> str | None:
     """Why the index no longer matches the installed mods, or None. Vanilla sources change only with a patch."""
     then = meta.get("mod_scripts")
-    if not then or not meta.get("mods_included", True):
+    if not isinstance(then, dict) or not then or not meta.get("mods_included", True):
         return None  # built before fingerprints existed, or without mods: nothing to compare
     now = mod_scripts_fingerprint(game_root)
     if now == then:
         return None
-    if now["files"] != then["files"]:
-        return f"installed .reds files changed since the index was built ({then['files']} then, {now['files']} now)"
+    if now["files"] != then.get("files"):
+        return f"installed .reds files changed since the index was built ({then.get('files')} then, {now['files']} now)"
     return "installed .reds files were edited or replaced since the index was built"
 
 
 def _write(d: Path, index: dict) -> None:
-    """Sections first, meta.json last: a meta file means the sections beside it are complete."""
+    """Old meta.json out, sections, then the new meta.json: a meta file means the sections beside it belong to it.
+
+    A rebuild that stops half way leaves no meta file, which reads as "no index: run cpforge index".
+    """
     d.mkdir(parents=True, exist_ok=True)
+    (d / META).unlink(missing_ok=True)
     for key, name in SECTIONS.items():
-        tmp = d / (name + ".tmp")
+        tmp = d / f"{name}.{os.getpid()}.tmp"
         with gzip.open(tmp, "wt", encoding="utf-8", compresslevel=5) as f:
             json.dump(index[key], f)
         tmp.replace(d / name)
@@ -271,10 +276,13 @@ class Index(dict):
         p = self.folder / SECTIONS[key]
         try:
             with gzip.open(p, "rt", encoding="utf-8") as f:
-                self[key] = json.load(f)
+                data = json.load(f)
+            if not isinstance(data, dict):
+                raise ValueError("not an index section")
         except (OSError, EOFError, ValueError, zlib.error) as e:
             raise ForgeError(f"API index is unreadable ({e.__class__.__name__}): {p}", "run: cpforge index") from e
-        return self[key]
+        self[key] = data
+        return data
 
     def full(self) -> "Index":
         for key in SECTIONS:
@@ -302,7 +310,9 @@ def read_meta(d: Path) -> dict | None:
         data = load_json(meta)
     except (OSError, ValueError):
         return None
-    return data if isinstance(data, dict) else None
+    if not isinstance(data, dict) or not isinstance(data.get("game_version") or {}, dict):
+        return None
+    return data
 
 
 _CACHE: dict[str, dict] = {}

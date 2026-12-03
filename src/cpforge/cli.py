@@ -67,7 +67,7 @@ def cmd_capabilities(args):
                              "required": bool(a.required) or not a.option_strings, "help": a.help or ""})
             cmds.append({"command": name, "help": sub.description or "", "args": opts})
     return {"forge": "Cyberpunk Forge", "version": __version__, "commands": cmds,
-            "global": ["--game <folder>"], "exit_codes": {"0": "ok", "1": "findings", "2": "named failure", "3": "bug"}}, 0
+            "global": ["--game <folder>", "--pick <path>", "--compact"], "exit_codes": {"0": "ok", "1": "findings", "2": "named failure", "3": "bug"}}, 0
 
 
 def cmd_plan(args):
@@ -291,8 +291,16 @@ def cmd_new(args):
     # Default folder: the name without spaces, minus what a folder name cannot hold on Windows.
     folder = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "", args.name.replace(" ", "")).rstrip(". ") or make_id(args.name)
     out = Path(args.out) if args.out else Path.cwd() / folder
+    had_files = out.is_dir() and any(out.iterdir())
     res = new_project(args.name, args.kind or ["redscript"], out, args.author or "", args.description or "", args.force)
-    res["git"] = {"started": False, "why": "--no-git"} if args.no_git else git_start(out, args.name)
+    if args.no_git:
+        res["git"] = {"started": False, "why": "--no-git"}
+    elif had_files:
+        # A first commit of `git add -A` would take in whatever was already there.
+        res["git"] = {"started": False, "why": "the folder already had files, and a first commit would include them",
+                      "fix": "review the folder, then: git init, git add <what belongs>, git commit"}
+    else:
+        res["git"] = git_start(out, args.name)
     return res, 0
 
 
@@ -561,8 +569,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     t = time.time()
     first = next((a for a in argv if not a.startswith("-")), None)
-    p = parser(first)
-    if first is None or first not in _commands(p):
+    asks_help = any(a in ("-h", "--help") for a in argv[:argv.index(first)]) if first in argv else True
+    p = parser(None if asks_help else first)
+    if not asks_help and first not in _commands(p):
         p = parser()
     compact = "--compact" in argv
     error = None

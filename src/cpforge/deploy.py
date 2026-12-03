@@ -60,12 +60,21 @@ def _backup_path(root: Path, recorded) -> Path | None:
 
 def _read_receipt(root: Path, game_root: Path | None = None) -> dict:
     """The deploy receipt, with every path checked before anything acts on it."""
-    r = load_json(root / RECEIPT)
-    if not isinstance(r, dict) or not isinstance(r.get("files"), list) or not r.get("game"):
-        raise ForgeError(f"{root / RECEIPT} is not a deploy receipt", "delete it if the project is not deployed")
+    not_one = ForgeError(f"{root / RECEIPT} is not a deploy receipt",
+                         "it is damaged or was edited by hand: if the project is not deployed, delete it; if it is, "
+                         "remove the project's files from the game folder yourself, then delete it")
+    try:
+        r = load_json(root / RECEIPT)
+    except (OSError, ValueError) as e:
+        raise not_one from e
+    if not isinstance(r, dict) or not isinstance(r.get("files"), list) or not isinstance(r.get("game"), str) or not r["game"]:
+        raise not_one
     game = Path(game_root or r["game"])
     for f in r["files"]:
-        inside(game, f.get("path") or "", "receipt file")
+        if (not isinstance(f, dict) or not isinstance(f.get("path"), str) or not isinstance(f.get("sha256"), str)
+                or not isinstance(f.get("backup"), (str, type(None)))):
+            raise not_one
+        inside(game, f["path"], "receipt file")
     return r
 
 
@@ -165,6 +174,7 @@ def deploy(root: Path, game_root: Path, dry_run: bool = False, force: bool = Fal
 
 def _remove(root: Path, game_root: Path, entries: list[dict]) -> dict:
     removed, kept, restored, left, lost = [], [], [], [], []
+    game_root = Path(os.path.abspath(game_root))  # the form `inside` returns, so the empty-folder walk stops at it
     for e in entries:
         dest = inside(game_root, e["path"], "receipt file")
         backup = _backup_path(root, e.get("backup"))
@@ -184,7 +194,9 @@ def _remove(root: Path, game_root: Path, entries: list[dict]) -> dict:
             _put(backup, dest)
             restored.append(e["path"])
         parent = dest.parent
-        while parent != game_root and parent.is_dir() and not any(parent.iterdir()):
+        # Empty folders the deploy created go too; a link or junction is the user's layout and stays.
+        while (game_root in parent.parents and parent.is_dir() and not any(parent.iterdir())
+               and os.path.normcase(os.path.realpath(parent)) == os.path.normcase(os.path.join(os.path.realpath(parent.parent), parent.name))):
             parent.rmdir()
             parent = parent.parent
     out = {"removed": len(removed), "restored": restored, "kept_changed": kept}
@@ -209,7 +221,7 @@ def undeploy(root: Path, dry_run: bool = False) -> dict:
                          "reconnect the drive or restore the folder, then run cpforge undeploy again; the receipt is kept")
     out = _remove(root, game_root, r["files"])
     receipt_path.unlink()
-    out.update({"game": str(game_root), "project": r["project"]})
+    out.update({"game": str(game_root), "project": r.get("project")})
     notes = []
     if out["kept_changed"]:
         notes.append("files changed after deploy were left in place; any original they replaced is listed in "

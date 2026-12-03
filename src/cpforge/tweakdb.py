@@ -156,7 +156,25 @@ def parse_yaml(path: Path):
         # Without libyaml: read spacing tabs the way libyaml and TweakXL do.
         if fast or "\t" not in text or "'\\t' that cannot start any token" not in str(e):
             raise
-        return yaml.load(text.replace("\t", " "), Loader=Loader)
+        return yaml.load(_spacing_tabs(text), Loader=Loader)
+
+
+def _spacing_tabs(text: str) -> str:
+    """Tabs outside quoted scalars become spaces; a tab inside quotes is part of the value and stays."""
+    out = []
+    for line in text.split("\n"):
+        if "\t" in line:
+            quote, chars = "", []
+            for i, ch in enumerate(line):
+                if quote:
+                    if ch == quote and not (quote == '"' and line[i - 1] == "\\"):
+                        quote = ""
+                elif ch in "'\"":
+                    quote = ch
+                chars.append(" " if ch == "\t" and not quote else ch)
+            line = "".join(chars)
+        out.append(line)
+    return "\n".join(out)
 
 
 def split_records(doc) -> dict:
@@ -205,6 +223,8 @@ def scan_file(path: Path) -> dict:
     """
     try:
         doc = parse_yaml(path) or {}
+    except OSError as e:  # locked or unreadable right now: reported, and read again next time
+        return {"error": str(e)[:160], "retry": True}
     except Exception as e:  # a broken third-party file must not stop the scan
         return {"error": str(e)[:160]}
     if not isinstance(doc, dict):
@@ -245,7 +265,7 @@ def installed_scans(game_root: Path) -> dict[str, dict]:
     try:
         with gzip.open(cache_path, "rt", encoding="utf-8") as f:
             data = json.load(f)
-        if data.get("schema") == SCAN_SCHEMA and data.get("loader") == yaml_loader()[2]:
+        if data.get("schema") == SCAN_SCHEMA and data.get("loader") == yaml_loader()[2] and isinstance(data["files"], dict):
             old = data["files"]
     except (OSError, EOFError, ValueError, KeyError, AttributeError, zlib.error):
         old = {}
@@ -254,7 +274,8 @@ def installed_scans(game_root: Path) -> dict[str, dict]:
     for path, size, mtime in listing:
         r = rel(Path(path), game_root)
         hit = old.get(r)
-        if hit and hit[0] == size and hit[1] == mtime:
+        if (isinstance(hit, list) and len(hit) == 3 and hit[0] == size and hit[1] == mtime
+                and isinstance(hit[2], dict) and not hit[2].get("retry")):
             files[r] = hit
         else:
             files[r] = [size, mtime, scan_file(Path(path))]

@@ -32,7 +32,8 @@ after the checkout was renamed; suite 101 tests. Rows and evidence: PLAN.md.
 - Correctness: launcher and `cpforge.cmd` survive a moved checkout and doctor
   reports a stale launcher; `api diff --project` uses the full removal lists;
   receipt and manifest paths are confined; PATH edits keep `%VAR%` entries;
-  usage errors are JSON; 17 tab-indented installed YAML files are read.
+  usage errors are JSON; 16 installed YAML files with a tab after a value
+  are read; damaged receipts, index and cache files are exit 2 or rebuilt.
 - Speed (same machine, before -> after): `tweak show` 50.7 s -> 0.6 s,
   `conflicts` 47.9 s -> 1.7 s, `index` 70 s -> 15 s, `doctor` 1.05 s -> 0.5 s,
   `tweak search` 1.1 s -> 0.5 s, cold start about 130 ms -> 90 ms

@@ -339,3 +339,126 @@ class PinTests(unittest.TestCase):
         for marker in m["entry"]["markers"] + [x["launcher"] for x in m["entry"]["launch"]]:
             self.assertTrue((ROOT / marker).exists(), marker)
         self.assertEqual(m["entry"]["capabilities"]["skills"], [p.name for p in (ROOT / "skills").iterdir()])
+
+
+class BadInputTests(Base):
+    """Damaged or hand-edited files the forge reads back are named failures, never exit 3."""
+
+    def deployed(self):
+        out = self.tmp / "proj"
+        project.new_project("Test Mod", ["redscript"], out)
+        deploy.deploy(out, self.game)
+        receipt = out / deploy.RECEIPT
+        return out, receipt, json.loads(receipt.read_text(encoding="utf-8"))
+
+    @unittest.skipUnless(os.name == "nt", "junctions are a Windows layout")
+    def test_undeploy_works_through_a_junction_inside_the_game_folder(self):
+        real = self.tmp / "staging scripts"
+        real.mkdir()
+        link = self.game / "r6/scripts"
+        if link.exists():
+            shutil.rmtree(link)
+        link.parent.mkdir(parents=True, exist_ok=True)
+        made = subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(real)], capture_output=True)
+        if made.returncode != 0:
+            self.skipTest("could not create a junction here")
+        out = self.tmp / "proj"
+        project.new_project("Test Mod", ["redscript"], out)
+        deploy.deploy(out, self.game)
+        self.assertTrue((real / "TestMod/TestMod.reds").is_file())
+        code, d = run_cli("undeploy", "--project", str(out))
+        self.assertEqual((code, d["removed"]), (0, 1), d)
+        self.assertFalse((real / "TestMod").exists())
+        self.assertTrue(link.exists())  # the walk that removes empty folders stops inside the game
+
+    def test_a_receipt_of_the_wrong_shape_is_refused_before_anything_changes(self):
+        out, receipt, good = self.deployed()
+        target = self.game / "r6/scripts/TestMod/TestMod.reds"
+        for bad in ({"files": [1]}, {"files": [{"path": "r6/x.reds"}]}, {"game": 5}, {"files": [{"path": ".", "sha256": "0" * 64}]},
+                    {"files": [{"path": "", "sha256": "0" * 64}]}, {"files": [{"path": "a", "sha256": "0" * 64, "backup": 3}]}):
+            receipt.write_text(json.dumps({**good, **bad}), encoding="utf-8")
+            for argv in (("undeploy",), ("undeploy", "--dry-run"), ("deploy",)):
+                code, d = run_cli(*argv, "--project", str(out))
+                self.assertEqual(code, 2, (bad, argv, d))
+            self.assertTrue(target.is_file() and receipt.is_file(), bad)
+        receipt.write_text("{not json", encoding="utf-8")
+        self.assertEqual(run_cli("undeploy", "--project", str(out))[0], 2)
+        # A receipt that only lost its project name still undeploys completely.
+        good.pop("project")
+        receipt.write_text(json.dumps(good), encoding="utf-8")
+        code, d = run_cli("undeploy", "--project", str(out))
+        self.assertEqual((code, d["removed"]), (0, 1), d)
+        self.assertFalse(target.exists() or receipt.exists())
+
+    def test_new_into_a_folder_with_files_does_not_commit_them(self):
+        out = self.tmp / "existing"
+        out.mkdir()
+        (out / ".env").write_text("TOKEN=1\n", encoding="utf-8")
+        code, d = run_cli("new", "Forced", "--out", str(out), "--force")
+        self.assertEqual((code, d["git"]["started"]), (0, False), d)
+        self.assertIn("already had files", d["git"]["why"])
+        self.assertFalse((out / ".git").exists())
+
+    def test_the_rollback_is_the_newest_version_below_the_current_one(self):
+        out = self.tmp / "proj"
+        project.new_project("Test Mod", ["redscript"], out)
+        package.build(out)  # 0.1.0
+        project.bump(out, "patch")  # known-good holds 0.1.0
+        stray = out / "dist/TestMod-9.9.9.zip"
+        stray.write_bytes(b"from another branch")
+        res = package.build(out)  # 0.1.1
+        self.assertEqual([p.name for p in (out / "dist/known-good").iterdir()], ["TestMod-0.1.0.zip"])
+        self.assertTrue(stray.is_file())
+        self.assertFalse([n for n in res.get("pruned", []) if "known-good" in n or "9.9.9" in n], res)
+
+    def test_stored_files_of_the_wrong_shape_read_as_damaged(self):
+        index.build(self.game)
+        d = index.index_dir(self.game)
+        meta = json.loads((d / "meta.json").read_text(encoding="utf-8"))
+        (d / "meta.json").write_text(json.dumps({**meta, "mod_scripts": 5}), encoding="utf-8")
+        self.assertIn(run_cli("doctor")[0], (0, 1))
+        (d / "meta.json").write_text(json.dumps({**meta, "game_version": [1]}), encoding="utf-8")
+        index._CACHE.clear()
+        self.assertEqual(run_cli("api", "versions")[0], 0)
+        self.assertEqual(run_cli("api", "search", "Player")[0], 2)
+        (d / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
+        with gzip.open(d / "api.json.gz", "wt", encoding="utf-8") as f:
+            f.write("null")
+        index._CACHE.clear()
+        code, r = run_cli("api", "search", "Player")
+        self.assertEqual((code, r["fix"]), (2, "run: cpforge index"), r)
+        # The installed-tweak cache: wrong shapes are ignored and rebuilt.
+        p = self.game / "r6/tweaks/ModA/a.yaml"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text("Items.A:\n  price: 1\n", encoding="utf-8")
+        tweakdb.installed_scans(self.game)
+        cache = next((self.home / "cache").glob("tweaks-*.json.gz"))
+        for files in ([1, 2], {"r6/tweaks/ModA/a.yaml": 7}, {"r6/tweaks/ModA/a.yaml": [1]}):
+            with gzip.open(cache, "wt", encoding="utf-8") as f:
+                json.dump({"schema": tweakdb.SCAN_SCHEMA, "loader": tweakdb.yaml_loader()[2], "files": files}, f)
+            tweakdb._SCANS.clear()
+            self.assertIn("Items.A", tweakdb.installed_yaml_records(self.game), files)
+
+    def test_a_file_that_could_not_be_opened_is_read_again_next_time(self):
+        p = self.game / "r6/tweaks/ModA/a.yaml"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text("Items.A:\n  price: 1\n", encoding="utf-8")
+        real = tweakdb.parse_yaml
+        tweakdb.parse_yaml = lambda path: (_ for _ in ()).throw(PermissionError("locked"))
+        try:
+            self.assertEqual(tweakdb.installed_yaml_records(self.game), {})
+        finally:
+            tweakdb.parse_yaml = real
+        tweakdb._SCANS.clear()
+        self.assertIn("Items.A", tweakdb.installed_yaml_records(self.game))
+
+    def test_help_before_a_command_lists_every_command(self):
+        out = io.StringIO()
+        with redirect_stdout(out), self.assertRaises(SystemExit) as stop:
+            cli.main(["-h", "doctor"])
+        self.assertEqual(stop.exception.code, 0)
+        for name in ("doctor", "conflicts", "verify", "undeploy"):
+            self.assertIn(name, out.getvalue())
+
+    def test_tabs_inside_quotes_stay_when_spacing_tabs_are_expanded(self):
+        self.assertEqual(tweakdb._spacing_tabs('a: "x\ty"\t# c\n\tb: \'p\tq\'\t'), 'a: "x\ty" # c\n b: \'p\tq\' ')
