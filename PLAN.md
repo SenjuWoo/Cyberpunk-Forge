@@ -8,29 +8,29 @@ commit and exit code.
 
 | ID | Task | Status | Depends on | Verify | Evidence |
 |---|---|---|---|---|---|
-| A1 | Installed `cpforge` survives a moved or renamed checkout: `cpforge.cmd` always runs this checkout's `src`, the AppData launcher calls it, doctor reports a launcher that points elsewhere | complete | - | cmd:python tests/gate.py --quick | cmd:python tests/gate.py --quick @ 5962c9e exit=0 |
-| A2 | `api diff --project` judges hooks against the full removal lists, not the `--limit` cut | complete | - | cmd:python tests/run_tests.py | cmd:python tests/run_tests.py @ 5962c9e exit=0 |
-| A3 | `undeploy`, `deploy` and `bump` refuse receipt or manifest paths that leave the game folder or the project | complete | - | cmd:python tests/run_tests.py | cmd:python tests/run_tests.py @ 5962c9e exit=0 |
-| A4 | Install/Uninstall edit the user PATH without expanding `%VAR%` entries (REG_EXPAND_SZ kept) | complete | - | cmd:python tests/run_tests.py | cmd:python tests/run_tests.py @ 5962c9e exit=0 |
-| A5 | A wrong command line answers with JSON on stdout (error, closest command, usage), exit 2, empty stderr | complete | - | cmd:python tests/run_tests.py | cmd:python tests/run_tests.py @ 5962c9e exit=0 |
-| B1 | Invocation log: bounded size, records the error text of a failed run | complete | - | cmd:python tests/run_tests.py | cmd:python tests/run_tests.py @ 5962c9e exit=0 |
-| B2 | Doctor says when installed scripts changed since the index was built | complete | C2 | cmd:python tests/run_tests.py | cmd:python tests/run_tests.py @ 5962c9e exit=0 |
-| B3 | Install from a shell an MSIX app started creates the real AppData folder (WMI) instead of stopping | complete | A4 | cmd:python tests/run_tests.py | cmd:python tests/run_tests.py @ 5962c9e exit=0 |
-| B4 | `package`, `bump` and the installer keep current plus one rollback and report what they removed | complete | - | cmd:python tests/run_tests.py | cmd:python tests/run_tests.py @ 5962c9e exit=0 |
-| B5 | `uabs-companion.json`; RED4ext.SDK pin in one lock file checked by a test | complete | - | cmd:python tests/run_tests.py | cmd:python tests/run_tests.py @ 5962c9e exit=0 |
-| B6 | One gate (`tests/gate.py`, `--quick`) run locally and by CI, ending in a `failures` list; release publishes a manifest | complete | - | cmd:python tests/gate.py | cmd:python tests/gate.py @ 5962c9e exit=0 |
-| C1 | Installed TweakXL YAML: libyaml loader plus a per-file cache in the forge home (`tweak show`, `conflicts`, `check`) | complete | - | cmd:python tests/gate.py --quick | cmd:python tests/gate.py --quick @ 5962c9e exit=0 |
-| C2 | Index stored in sections and loaded on demand; doctor and `api versions` read the small header only | complete | - | cmd:python tests/run_tests.py | cmd:python tests/run_tests.py @ 5962c9e exit=0 |
-| C3 | Cold start: nothing imported or scanned before a command needs it | complete | - | cmd:python tests/gate.py --quick | cmd:python tests/gate.py --quick @ 5962c9e exit=0 |
-| C4 | `--compact` and `--pick <path>` on every command (smaller output for agents) | complete | A5 | cmd:python tests/run_tests.py | cmd:python tests/run_tests.py @ 5962c9e exit=0 |
-| D1 | `cpforge verify [--quick]` for a project: every check, one `failures` list | complete | C1 | cmd:python tests/run_tests.py | cmd:python tests/run_tests.py @ 5962c9e exit=0 |
-| D2 | `cpforge new` starts the project as a Git repository | complete | - | cmd:python tests/run_tests.py | cmd:python tests/run_tests.py @ 5962c9e exit=0 |
-| D3 | CI matrix on current Pythons (3.15 added); docs, skill, STATE trimmed and in step | complete | all | cmd:python tests/gate.py | cmd:python tests/gate.py @ 5962c9e exit=0 |
-| D4 | Release 0.8.0: push, CI green on the commit, tag, asset hashes, install, doctor | complete | all | cmd:cpforge doctor | cmd:cpforge doctor @ f8af0ec exit=0 (installed launcher; CI run 47227455360 green; zip SHA-256 0200c04f...288f85 matches) |
+| A1 | Installed `cpforge` survives a moved or renamed checkout: `cpforge.cmd` always runs this checkout's `src`, the AppData launcher calls it, doctor reports a launcher that points elsewhere | complete | - | cmd:python tests/gate.py --quick | cmd:python tests/gate.py --quick @ 8e08320 exit=0 |
+| A2 | `api diff --project` judges hooks against the full removal lists, not the `--limit` cut | complete | - | cmd:python tests/run_tests.py | cmd:python tests/run_tests.py @ 8e08320 exit=0 |
+| A3 | `undeploy`, `deploy` and `bump` refuse receipt or manifest paths that leave the game folder or the project | complete | - | cmd:python tests/run_tests.py | cmd:python tests/run_tests.py @ 8e08320 exit=0 |
+| A4 | Install/Uninstall edit the user PATH without expanding `%VAR%` entries (REG_EXPAND_SZ kept) | complete | - | cmd:python tests/run_tests.py | cmd:python tests/run_tests.py @ 8e08320 exit=0 |
+| A5 | A wrong command line answers with JSON on stdout (error, closest command, usage), exit 2, empty stderr | complete | - | cmd:python tests/run_tests.py | cmd:python tests/run_tests.py @ 8e08320 exit=0 |
+| B1 | Invocation log: bounded size, records the error text of a failed run | complete | - | cmd:python tests/run_tests.py | cmd:python tests/run_tests.py @ 8e08320 exit=0 |
+| B2 | Doctor says when installed scripts changed since the index was built | complete | C2 | cmd:python tests/run_tests.py | cmd:python tests/run_tests.py @ 8e08320 exit=0 |
+| B3 | Install from a shell an MSIX app started creates the real AppData folder (WMI) instead of stopping | complete | A4 | cmd:python tests/run_tests.py | cmd:python tests/run_tests.py @ 8e08320 exit=0 |
+| B4 | `package`, `bump` and the installer keep current plus one rollback and report what they removed | complete | - | cmd:python tests/run_tests.py | cmd:python tests/run_tests.py @ 8e08320 exit=0 |
+| B5 | `uabs-companion.json`; RED4ext.SDK pin in one lock file checked by a test | complete | - | cmd:python tests/run_tests.py | cmd:python tests/run_tests.py @ 8e08320 exit=0 |
+| B6 | One gate (`tests/gate.py`, `--quick`) run locally and by CI, ending in a `failures` list; release publishes a manifest | complete | - | cmd:python tests/gate.py | cmd:python tests/gate.py @ 8e08320 exit=0 |
+| C1 | Installed TweakXL YAML: libyaml loader plus a per-file cache in the forge home (`tweak show`, `conflicts`, `check`) | complete | - | cmd:python tests/gate.py --quick | cmd:python tests/gate.py --quick @ 8e08320 exit=0 |
+| C2 | Index stored in sections and loaded on demand; doctor and `api versions` read the small header only | complete | - | cmd:python tests/run_tests.py | cmd:python tests/run_tests.py @ 8e08320 exit=0 |
+| C3 | Cold start: nothing imported or scanned before a command needs it | complete | - | cmd:python tests/gate.py --quick | cmd:python tests/gate.py --quick @ 8e08320 exit=0 |
+| C4 | `--compact` and `--pick <path>` on every command (smaller output for agents) | complete | A5 | cmd:python tests/run_tests.py | cmd:python tests/run_tests.py @ 8e08320 exit=0 |
+| D1 | `cpforge verify [--quick]` for a project: every check, one `failures` list | complete | C1 | cmd:python tests/run_tests.py | cmd:python tests/run_tests.py @ 8e08320 exit=0 |
+| D2 | `cpforge new` starts the project as a Git repository | complete | - | cmd:python tests/run_tests.py | cmd:python tests/run_tests.py @ 8e08320 exit=0 |
+| D3 | CI matrix on current Pythons (3.15 added); docs, skill, STATE trimmed and in step | complete | all | cmd:python tests/gate.py | cmd:python tests/gate.py @ 8e08320 exit=0 |
+| D4 | Release 0.8.0: push, CI green on the commit, tag, asset hashes, install, doctor | complete | all | cmd:cpforge doctor | cmd:cpforge doctor @ 7ea7dd1 exit=0 (installed launcher; CI run 47227455360 green; zip SHA-256 e7d27882...f8fcd0 matches) |
 
 ## Decisions (findings behind the rows)
 
-Baseline 2026-12-03 on 01467fd, game 2.5 (3.0.88.46235), Python 3.14.10:
+Baseline 2026-12-03 on 8f9ebb6, game 2.5 (3.0.88.46235), Python 3.14.10:
 suite 101/101 in 8.8 s; installed `cpforge` exit 127.
 
 - **A1** The checkout was renamed `Cyberpunk Forge` -> `Cyberpunk-Forge`.
