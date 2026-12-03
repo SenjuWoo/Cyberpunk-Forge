@@ -26,11 +26,12 @@ only when you run `cpforge deploy`.
 ## What you get
 
 - **Names you don't have to guess.** `api` looks up classes, methods, fields and enums from the game's own script sources and the installed `.reds` files. `tweak` finds TweakDB records and shows their vanilla `.tweak` source. `archive find` tells you which archive holds a resource.
+- **Fast enough to ask often.** Installed TweakXL files are parsed once and cached; a record lookup or a conflict scan over 1,700 mod files answers in about a second.
 - **Checks before you launch.** `check` verifies redscript hook targets, TweakXL `.yaml` and `.tweak` records and references, calls to natives that only another mod declares, `.archive.xl` paths and version mirrors. `check --compile` runs the game's own redscript compiler (0.5.28 through 1.0.x) on a scratch copy, without its error dialogs, and maps errors back to your file and line.
 - **Patch-day answers.** `api versions` and `api diff <old> <new> --project .` list what a game patch removed or changed and which of your hooks it breaks (it needs an index of both patches).
-- **Templates that compile.** Nine kinds of starting project (redscript, Mod Settings, CET, TweakXL, ArchiveXL, Input Loader, RED4ext, Audioware, REDmod) that can be combined in one mod.
+- **Templates that compile.** Nine kinds of starting project (redscript, Mod Settings, CET, TweakXL, ArchiveXL, Input Loader, RED4ext, Audioware, REDmod) that can be combined in one mod. A new project starts as a Git repository.
 - **Safe test installs.** `deploy` writes a receipt, backs up whatever it replaces and never writes through a mod manager's hard links. `undeploy` puts the files back.
-- **Release kit.** `package` makes a deterministic zip with a SHA-256 and a receipt. `validate` checks any mod zip for layout mistakes, dev files and leaked API keys. `bump` moves the version everywhere and keeps the last good zip, and `nexus` writes the page text.
+- **Release kit.** `package` makes a deterministic zip with a SHA-256 and a receipt that names the Git commit it was built from, and keeps one earlier zip as the rollback. `validate` checks any mod zip for layout mistakes, dev files and leaked API keys. `bump` moves the version everywhere and keeps the last good zip, and `nexus` writes the page text.
 - **JSON everywhere.** Every command prints one JSON object and exits with a stable code: 0 ok, 1 findings, 2 a named failure with a `fix`, 3 a forge bug. People can read it, and scripts and agents can parse it.
 
 ![Terminal: cpforge doctor reports forge 0.6.2 with CLI, payload and game status ok, the game folder Cyberpunk 2077 at file version 3.0.88.46235 (patch 2.5, Phantom Liberty installed), and the installed frameworks RED4ext 1.31.1.0, redscript, Cyber Engine Tweaks 1.38.1.0 and ArchiveXL 1.28.8.45702](docs/presentation/screenshot-doctor.png)
@@ -57,20 +58,23 @@ powershell -ExecutionPolicy Bypass -File Install.ps1
 
 The installer creates a `.venv` in that folder, runs the tests, adds a
 `cpforge` launcher to your user PATH and copies the agent skill into the agent
-skill folders it finds. An existing copy is backed up first, under
-`%LOCALAPPDATA%\CyberpunkForge\skill-backup`. `-SkipTests`, `-DryRun` and
-`-NoAgentIntegration` do what they say. `Uninstall.ps1` reverses it. To run
-without installing, use `cpforge.cmd <command>` from the folder.
+skill folders it finds. A different existing copy is backed up first, under
+`%LOCALAPPDATA%\CyberpunkForge\skill-backup` (one backup per agent is kept).
+`-SkipTests`, `-DryRun` and `-NoAgentIntegration` do what they say.
+`Uninstall.ps1` reverses it. To run without installing, use
+`cpforge.cmd <command>` from the folder. If you move or rename the folder, run
+`Install.ps1` again from its new place; `cpforge doctor` tells you when the
+launcher points somewhere else.
 
-Run the first install from an ordinary terminal. A shell started by a packaged
-(MSIX) app such as the Claude desktop app has new AppData folders redirected
-into that app's private folder, where nothing else sees them; the installer
-detects this and stops with a one-line explanation instead. Once
-`%LOCALAPPDATA%\CyberpunkForge` exists, writes into it land in place from any
-shell, so later updates and normal use work from there too. If cpforge runs in
-such a shell before the folder exists, it keeps its data in
-`%USERPROFILE%\.cyberpunk-forge` instead and `cpforge doctor` shows
-`home: fallback` with the fix.
+A shell started by a packaged (MSIX) app such as the Claude desktop app has
+new AppData folders redirected into that app's private folder, where nothing
+else sees them. The installer detects this, creates the real
+`%LOCALAPPDATA%\CyberpunkForge` from outside the package and continues; if
+that fails it stops with a one-line explanation (exit 4), and an ordinary
+terminal will do. Once the folder exists, writes into it land in place from
+any shell. If cpforge runs in such a shell before the folder exists, it keeps
+its data in `%USERPROFILE%\.cyberpunk-forge` instead and `cpforge doctor`
+shows `home: fallback` with the fix.
 
 Then:
 
@@ -79,7 +83,7 @@ cpforge doctor
 cpforge index
 ```
 
-`index` reads your game once per patch (about 40 seconds on 2.5) and stores the
+`index` reads your game once per patch (about 15 seconds on 2.5) and stores the
 result under `%LOCALAPPDATA%\CyberpunkForge`. If the game is not found, pass
 `--game "<folder with bin\x64\Cyberpunk2077.exe>"` or set `CP2077_ROOT`.
 
@@ -102,8 +106,11 @@ cpforge nexus
 
 ## Commands
 
-Every command takes `--game <folder>`. `cpforge capabilities` prints all 26
-commands and their options as JSON, generated from the parser.
+Every command takes `--game <folder>`, `--pick <path>` (print one part of the
+result: `cpforge doctor --pick game.version.patch`) and `--compact` (JSON
+without indentation). A mistyped command answers in JSON with the closest
+match. `cpforge capabilities` prints all 27 commands and their options,
+generated from the parser.
 
 | Need | Command |
 |---|---|
@@ -123,6 +130,7 @@ commands and their options as JSON, generated from the parser.
 | Match an error message against known errors | `cpforge explain "<error text>"` |
 | Templates and new projects | `cpforge templates` · `cpforge new "My Mod" --kind redscript --kind modsettings` |
 | Validate against the installed game | `cpforge check [--compile]` |
+| Every check in one run, ending in one `failures` list | `cpforge verify [--quick]` |
 | Compile redscript with the game's compiler | `cpforge compile [--deps auto\|none\|all\|A,B] [--keep <dir>]` |
 | Build a RED4ext plugin (CMake) or pack an archive (WolvenKit CLI) | `cpforge build [--config Release\|Debug\|RelWithDebInfo]` |
 | Release zip, any zip check | `cpforge package` · `cpforge validate mod.zip` |
@@ -183,11 +191,15 @@ flowchart TD
 
 ## Tested
 
-`python tests/run_tests.py` runs the offline suite against a fake game tree on
-every push, on Windows and Linux with Python 3.10, 3.13 and 3.14. CI also
-scaffolds every template and checks and packages the result (Lua syntax with
-luajit), runs the installer twice and then the uninstaller on Windows, and
-builds the RED4ext template with CMake and MSVC.
+`python tests/gate.py` is the forge's own gate: the offline suite against a
+fake game tree, the command line, every template through the real CLI, a
+cold-start budget and a reproducible source archive. It ends in one `failures`
+list, and on a machine with the game it also runs `doctor` and compiles a
+template with the game's compiler. CI runs it on every push, on Windows and
+Linux with Python 3.10, 3.13, 3.14 and 3.15. CI also checks Lua syntax with
+luajit, runs the installer twice and then the uninstaller on Windows, and
+builds the RED4ext template with CMake and MSVC. Each release carries a
+SHA-256 and a manifest of every file in the source zip.
 
 The images above were taken from real runs against a 2.5 install.
 
@@ -200,7 +212,7 @@ The images above were taken from real runs against a 2.5 install.
 ## Contributing
 
 Issues and pull requests are welcome. A fix starts with a failing test in
-`tests/test_cpforge.py`, and `python tests/run_tests.py` must pass. Format facts
+`tests/`, and `python tests/gate.py` must pass (`--quick` while iterating). Format facts
 need a source: upstream code or the installed files.
 
 ## License

@@ -5,8 +5,8 @@ from collections import defaultdict
 from pathlib import Path
 
 from .archive import read_archive
-from .tweakdb import parse_yaml
-from .util import ForgeError, iter_files, rel, resource_hash
+from .tweakdb import installed_scans
+from .util import ForgeError, rel, resource_hash
 
 
 def script_conflicts(idx: dict) -> dict:
@@ -76,13 +76,6 @@ def archive_conflicts(game_root: Path, limit: int = 60) -> dict:
                     "embeds an uncompressed name list."}
 
 
-def _is_tagged(v) -> bool:
-    """An array operation: `!append x` on the value, or on every list item (`- !append x`)."""
-    if isinstance(v, dict):
-        return "$tag" in v
-    return isinstance(v, list) and bool(v) and all(isinstance(i, dict) and "$tag" in i for i in v)
-
-
 def _mod_name(relpath: str) -> str:
     parts = relpath.split("/")
     return parts[2] if len(parts) > 3 else parts[-1]
@@ -90,31 +83,18 @@ def _mod_name(relpath: str) -> str:
 
 def tweak_conflicts(game_root: Path, limit: int = 100) -> dict:
     """Plain values set by several mods clash (one wins); array tags such as !append combine."""
-    setters: dict[str, dict[str, set]] = defaultdict(lambda: defaultdict(set))  # record.field -> value repr -> mods
+    setters: dict[str, dict[str, set]] = defaultdict(lambda: defaultdict(set))  # record.field -> value digest -> mods
     touched: dict[str, set] = defaultdict(set)
     unreadable = []
-    for f in iter_files(game_root / "r6/tweaks", (".yaml", ".yml")):
-        r = rel(f, game_root)
+    for r, scan in installed_scans(game_root).items():
+        if "error" in scan:  # third-party file; report and move on
+            unreadable.append({"file": r, "error": scan["error"]})
+            continue
         mod = _mod_name(r)
-        try:
-            doc = parse_yaml(f) or {}
-        except Exception as e:  # third-party file; report and move on
-            unreadable.append({"file": r, "error": str(e)[:160]})
-            continue
-        if not isinstance(doc, dict):
-            continue
-        for key, value in doc.items():
-            key = str(key)
-            if isinstance(value, dict) and "$tag" not in value:
-                touched[key].add(mod)
-                for field, v in value.items():
-                    if str(field).startswith("$") or _is_tagged(v):
-                        continue
-                    setters[f"{key}.{field}"][repr(v)].add(mod)
-            else:
-                touched[key.rsplit(".", 1)[0]].add(mod)
-                if not _is_tagged(value):
-                    setters[key][repr(value)].add(mod)
+        for name in scan["touched"]:
+            touched[name].add(mod)
+        for target, digest in scan["sets"]:
+            setters[target][digest].add(mod)
     clashes = []
     for target, values in setters.items():
         mods = set().union(*values.values())

@@ -1,5 +1,71 @@
 # Changelog
 
+## 0.8.0 - 2026-12-03
+
+Fixed
+
+- `cpforge` kept working only until its folder was moved or renamed: the
+  launcher and the venv's editable install both stored the old path. The
+  checkout's `cpforge.cmd` now always runs its own `src`, the launcher on PATH
+  hands over to it, and `cpforge doctor` reports a launcher that points at
+  another folder (with the fix) instead of saying everything is fine.
+- `api diff --project` judged hooks against the removal lists after `--limit`
+  had cut them, so a patch that removed more than 60 members could hide broken
+  hooks. Hooks are now checked against the full lists.
+- `undeploy`, `deploy` and `bump` followed paths from the deploy receipt and
+  the manifest wherever they pointed. A path that leaves the game folder or
+  the project is now refused, and backup locations are stored relative to the
+  project so a moved project still restores its backups.
+- `Install.ps1` and `Uninstall.ps1` rewrote the user PATH from its expanded
+  form, turning `%VAR%` entries into literal text. They now edit the raw
+  registry value, keep its type and tell running programs about the change.
+- A wrong command line printed argparse usage on stderr. It now answers like
+  every other failure: JSON on stdout with the error, the closest command
+  (`did_you_mean`), the usage line and a `fix`; exit 2.
+- 17 installed TweakXL files that indent with tabs were silently skipped by
+  `tweak show`, `conflicts` and `check`; they are read now.
+
+Faster
+
+- Installed TweakXL YAML is parsed with libyaml and cached per file in the
+  forge home (checked by size and modification time). On a 2.5 install with
+  1,764 YAML files: `tweak show` 50.7 s to 0.6 s, `conflicts` 47.9 s to 1.7 s
+  (the first run after mods change re-reads only the changed files),
+  `index` 70 s to 15 s.
+- The index is stored in sections and loaded on demand: `doctor` 1.05 s to
+  0.5 s, `tweak search` 1.1 s to 0.5 s, `api versions` reads headers only. An
+  existing index is converted in place the first time it is read.
+- Start-up: only the requested command's arguments are built and no help
+  formatter is created unless help is printed. About 40 ms less on every
+  command; `--version` answers at interpreter speed.
+
+Added
+
+- `cpforge verify [--quick]`: every check a project has (check, compile,
+  package, zip validation, deploy preview) in one run that ends in a
+  `failures` list of `{check, file, cause}`.
+- `--pick <path>` and `--compact` on every command: print one part of the
+  result (`cpforge doctor --pick game.version.patch`) or the JSON without
+  indentation.
+- `cpforge new` starts the project as a Git repository with a first commit
+  (`--no-git` to skip); `bump` names the tag to create.
+- `doctor` reports when installed scripts changed since the index was built,
+  and whether the fast YAML parser is in use.
+- `package`, `bump` and the installer keep the current result plus one
+  rollback and report what they removed. The installer makes no backup of an
+  agent skill that is already identical.
+- The invocation log records the error text of a failed run and is capped at
+  1 MB (one previous file kept).
+- `Install.ps1` run from a shell whose new AppData folders are redirected (one
+  started by a packaged app) now creates the real folder itself and continues;
+  it stops with exit 4 only when that fails.
+- `python tests/gate.py [--quick]`: the forge's own gate (suite, command line,
+  every template through the real CLI, cold-start budget, reproducible source
+  archive, and against an installed game a doctor run and a template compile).
+  CI and the release workflow run it; CI also runs on Python 3.15.
+- Releases attach a manifest with the size and SHA-256 of every file in the
+  source zip.
+
 ## 0.7.2 - 2026-12-01
 
 - The forge's data folder can no longer end up in the Claude desktop app's

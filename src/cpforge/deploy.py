@@ -14,7 +14,7 @@ from pathlib import Path
 
 from .package import DEV_FILES, _excluded
 from .project import load_manifest
-from .util import ForgeError, iter_files, load_json, save_json, sha256_file
+from .util import ForgeError, inside, iter_files, load_json, save_json, sha256_file
 
 RECEIPT = ".cpforge/deploy-receipt.json"
 
@@ -36,15 +36,50 @@ def _put(src: Path, dest: Path) -> None:
             tmp.unlink()
 
 
+def _backup_path(root: Path, recorded) -> Path | None:
+    """The backup file a receipt names, or None when it cannot be used.
+
+    Stored project-relative since 0.8.0. An absolute path from an older receipt is
+    re-anchored on this project (the folder may have moved). Anything that is not
+    inside this project's .cpforge/backup is never used: undeploy copies the file
+    into the game folder.
+    """
+    if not recorded:
+        return None
+    p = Path(str(recorded))
+    if p.is_absolute():
+        tail = p.as_posix().split("/.cpforge/backup/", 1)
+        if len(tail) != 2:
+            return None
+        p = Path(".cpforge/backup") / tail[1]
+    try:
+        return inside(root / ".cpforge" / "backup", root / p, "receipt backup")
+    except ForgeError:
+        return None
+
+
+def _read_receipt(root: Path, game_root: Path | None = None) -> dict:
+    """The deploy receipt, with every path checked before anything acts on it."""
+    r = load_json(root / RECEIPT)
+    if not isinstance(r, dict) or not isinstance(r.get("files"), list) or not r.get("game"):
+        raise ForgeError(f"{root / RECEIPT} is not a deploy receipt", "delete it if the project is not deployed")
+    game = Path(game_root or r["game"])
+    for f in r["files"]:
+        inside(game, f.get("path") or "", "receipt file")
+    return r
+
+
 def deploy(root: Path, game_root: Path, dry_run: bool = False, force: bool = False) -> dict:
     m = load_manifest(root)
     src = root / "game"
     if not src.is_dir():
-        raise ForgeError("project has no game/ folder")
+        raise ForgeError("project has no game/ folder", "put runtime files under game/<game-relative path>, "
+                         "for example game/r6/scripts/MyMod/MyMod.reds")
     receipt_path = root / RECEIPT
-    previous = load_json(receipt_path) if receipt_path.is_file() else None
+    previous = _read_receipt(root) if receipt_path.is_file() else None
     if previous and Path(previous["game"]).resolve() != game_root.resolve():
-        raise ForgeError("this project is deployed to another game folder", "run cpforge undeploy first")
+        raise ForgeError(f"this project is deployed to another game folder ({previous['game']})",
+                         "run cpforge undeploy first")
     owned = {f["path"]: f for f in (previous or {}).get("files", [])}
     plan, blocked, changed = [], [], []
     for f in iter_files(src):
@@ -96,7 +131,7 @@ def deploy(root: Path, game_root: Path, dry_run: bool = False, force: bool = Fal
                 b = backup_root / relp
                 b.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(dest, b)
-                backup = str(b)
+                backup = b.relative_to(root).as_posix()  # relative: the project folder may move
             elif relp in changed:
                 # The receipt keeps the pre-deploy original as `backup`; the edited copy is saved beside it.
                 b = backup_root / "edited-after-deploy" / relp
@@ -117,7 +152,7 @@ def deploy(root: Path, game_root: Path, dry_run: bool = False, force: bool = Fal
     # Files deployed last time but gone from the project now are removed too.
     current = {p for p, _, _ in plan}
     stale = [p for p in owned if p not in current]
-    removed = _remove(game_root, [owned[p] for p in stale])
+    removed = _remove(root, game_root, [owned[p] for p in stale])
     save_json(receipt_path, {"project": m["id"], "version": m["version"], "game": str(game_root),
                              "deployed": time.strftime("%Y-%m-%dT%H:%M:%S"), "files": files})
     result.update({"written": len(files), "backed_up": len([f for f in files if f["backup"]]),
@@ -128,20 +163,25 @@ def deploy(root: Path, game_root: Path, dry_run: bool = False, force: bool = Fal
     return result
 
 
-def _remove(game_root: Path, entries: list[dict]) -> dict:
-    removed, kept, restored, left = [], [], [], []
+def _remove(root: Path, game_root: Path, entries: list[dict]) -> dict:
+    removed, kept, restored, left, lost = [], [], [], [], []
     for e in entries:
-        dest = game_root / e["path"]
+        dest = inside(game_root, e["path"], "receipt file")
+        backup = _backup_path(root, e.get("backup"))
+        if e.get("backup") and not (backup and backup.is_file()):
+            # The original this file replaced cannot be put back: say so instead of dropping it silently.
+            lost.append({"path": e["path"], "backup": e["backup"]})
+            backup = None
         if dest.is_file():
             if sha256_file(dest) != e["sha256"]:
                 kept.append(e["path"])
-                if e.get("backup") and Path(e["backup"]).is_file():
-                    left.append({"path": e["path"], "backup": e["backup"]})
+                if backup:
+                    left.append({"path": e["path"], "backup": str(backup)})
                 continue
             dest.unlink()
             removed.append(e["path"])
-        if e.get("backup") and Path(e["backup"]).is_file():
-            _put(Path(e["backup"]), dest)
+        if backup:
+            _put(backup, dest)
             restored.append(e["path"])
         parent = dest.parent
         while parent != game_root and parent.is_dir() and not any(parent.iterdir()):
@@ -150,24 +190,33 @@ def _remove(game_root: Path, entries: list[dict]) -> dict:
     out = {"removed": len(removed), "restored": restored, "kept_changed": kept}
     if left:
         out["backups_not_restored"] = left
+    if lost:
+        out["backups_missing"] = lost
     return out
 
 
 def undeploy(root: Path, dry_run: bool = False) -> dict:
     receipt_path = root / RECEIPT
     if not receipt_path.is_file():
-        raise ForgeError("nothing deployed from this project (no receipt)")
-    r = load_json(receipt_path)
+        raise ForgeError("nothing deployed from this project (no receipt)",
+                         "cpforge deploy writes .cpforge/deploy-receipt.json; without it there is nothing to take out")
+    r = _read_receipt(root)
     game_root = Path(r["game"])
     if dry_run:
         return {"would_remove": [f["path"] for f in r["files"]], "game": str(game_root)}
     if not game_root.is_dir():
         raise ForgeError(f"the game folder this project was deployed to is not reachable: {game_root}",
                          "reconnect the drive or restore the folder, then run cpforge undeploy again; the receipt is kept")
-    out = _remove(game_root, r["files"])
+    out = _remove(root, game_root, r["files"])
     receipt_path.unlink()
     out.update({"game": str(game_root), "project": r["project"]})
+    notes = []
     if out["kept_changed"]:
-        out["note"] = ("files changed after deploy were left in place; any original they replaced is listed in "
-                       "backups_not_restored")
+        notes.append("files changed after deploy were left in place; any original they replaced is listed in "
+                     "backups_not_restored")
+    if out.get("backups_missing"):
+        notes.append("backups_missing lists originals this project overwrote whose backup file is gone: restore "
+                     "them from the mod manager or by verifying the game files")
+    if notes:
+        out["note"] = "; ".join(notes)
     return out

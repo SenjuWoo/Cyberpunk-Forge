@@ -19,10 +19,14 @@ from pathlib import Path
 
 from . import __version__, tweaksrc
 from .game import game_version
-from .util import ForgeError, home_dir, iter_files, read_text, record_type_key, rel
+from .util import ForgeError, home_dir, iter_files, load_json, read_text, record_type_key, rel, save_json, stat_files
 
 # 3: .tweak records parsed by tweaksrc (base-less and dotted records included).
-INDEX_SCHEMA = 3
+# 4: the same content stored in sections (meta.json, api.json.gz, tweaks.json.gz), each loaded when first used.
+INDEX_SCHEMA = 4
+SECTIONS = {"api": "api.json.gz", "tweak_records": "tweaks.json.gz"}
+META = "meta.json"
+LEGACY = "index.json.gz"
 MODS = r"(?:(?:public|private|protected|final|static|native|abstract|importonly|import|const|cb|exec|quest|persistent|editable|instanceeditable|inline|override|unsafe|optional|out|event|latent|replicated|saved|rep|default|edit|inlined|safe|noexport|export|virtual|callback|mutable)\s+)*"
 
 # CDPR .script syntax
@@ -214,43 +218,116 @@ def build(game_root: Path, include_mods: bool = True) -> dict:
              "counts": dict(counts, classes=len(out["classes"]), enums=len(out["enums"]),
                             globals=len(out["globals"]), hooks=len(out["hooks"]), tweak_records=len(records)),
              "api": out, "tweak_records": records, "record_types": record_types,
+             "mods_included": include_mods, "mod_scripts": mod_scripts_fingerprint(game_root),
              "seconds": round(time.time() - start, 1)}
-    d = index_dir(game_root)
-    d.mkdir(parents=True, exist_ok=True)
-    tmp = d / "index.json.gz.tmp"
-    with gzip.open(tmp, "wt", encoding="utf-8") as f:
-        json.dump(index, f)
-    tmp.replace(d / "index.json.gz")
+    _write(index_dir(game_root), index)
+    _CACHE.pop(str(index_dir(game_root)), None)
     return index
+
+
+def mod_scripts_fingerprint(game_root: Path) -> dict:
+    """Count, bytes and newest change of the installed .reds files: what the mod part of the index was built from."""
+    files = stat_files(game_root / "r6/scripts", (".reds",)) + stat_files(game_root / "red4ext/plugins", (".reds",))
+    return {"files": len(files), "bytes": sum(f[1] for f in files), "newest": max((f[2] for f in files), default=0)}
+
+
+def staleness(game_root: Path, meta: dict) -> str | None:
+    """Why the index no longer matches the installed mods, or None. Vanilla sources change only with a patch."""
+    then = meta.get("mod_scripts")
+    if not then or not meta.get("mods_included", True):
+        return None  # built before fingerprints existed, or without mods: nothing to compare
+    now = mod_scripts_fingerprint(game_root)
+    if now == then:
+        return None
+    if now["files"] != then["files"]:
+        return f"installed .reds files changed since the index was built ({then['files']} then, {now['files']} now)"
+    return "installed .reds files were edited or replaced since the index was built"
+
+
+def _write(d: Path, index: dict) -> None:
+    """Sections first, meta.json last: a meta file means the sections beside it are complete."""
+    d.mkdir(parents=True, exist_ok=True)
+    for key, name in SECTIONS.items():
+        tmp = d / (name + ".tmp")
+        with gzip.open(tmp, "wt", encoding="utf-8", compresslevel=5) as f:
+            json.dump(index[key], f)
+        tmp.replace(d / name)
+    save_json(d / META, {k: v for k, v in index.items() if k not in SECTIONS})
+    legacy = d / LEGACY
+    if legacy.is_file():
+        legacy.unlink()
+
+
+class Index(dict):
+    """The index header, with the large sections read from disk the first time they are asked for."""
+
+    def __init__(self, meta: dict, folder: Path):
+        super().__init__(meta)
+        self.folder = folder
+
+    def __missing__(self, key):
+        if key not in SECTIONS:
+            raise KeyError(key)
+        p = self.folder / SECTIONS[key]
+        try:
+            with gzip.open(p, "rt", encoding="utf-8") as f:
+                self[key] = json.load(f)
+        except (OSError, EOFError, ValueError, zlib.error) as e:
+            raise ForgeError(f"API index is unreadable ({e.__class__.__name__}): {p}", "run: cpforge index") from e
+        return self[key]
+
+    def full(self) -> "Index":
+        for key in SECTIONS:
+            self[key]
+        return self
+
+
+def read_meta(d: Path) -> dict | None:
+    """The small header of a stored index; a schema-3 single file is converted in place first.
+
+    None when the folder holds no readable index. Never raises: callers decide
+    whether a missing index is a failure.
+    """
+    meta = d / META
+    if not meta.is_file() and (d / LEGACY).is_file():
+        try:
+            with gzip.open(d / LEGACY, "rt", encoding="utf-8") as f:
+                old = json.load(f)
+            if isinstance(old, dict) and old.get("schema") == 3 and all(k in old for k in SECTIONS):
+                old["schema"] = INDEX_SCHEMA
+                _write(d, old)
+        except (OSError, EOFError, ValueError, zlib.error):
+            return None
+    try:
+        data = load_json(meta)
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
 
 
 _CACHE: dict[str, dict] = {}
 
 
 def load(game_root: Path, required: bool = True) -> dict | None:
-    p = index_dir(game_root) / "index.json.gz"
-    key = str(p)
+    d = index_dir(game_root)
+    key = str(d)
     if key in _CACHE:
         return _CACHE[key]
-    if not p.is_file():
+    if not (d / META).is_file() and not (d / LEGACY).is_file():
         if required:
             raise ForgeError("no API index for this game version", "run: cpforge index")
         return None
-    try:
-        with gzip.open(p, "rt", encoding="utf-8") as f:
-            idx = json.load(f)
-        if not isinstance(idx, dict):
-            raise ValueError("not an index")
-    except (OSError, EOFError, ValueError, zlib.error) as e:  # truncated or damaged file: rebuilding replaces it
+    meta = read_meta(d)
+    if meta is None:  # truncated or damaged file: rebuilding replaces it
         if required:
-            raise ForgeError(f"API index is unreadable ({e.__class__.__name__}): {p}", "run: cpforge index") from e
+            raise ForgeError(f"API index is unreadable: {d}", "run: cpforge index")
         return None
-    if idx.get("schema") != INDEX_SCHEMA:
+    if meta.get("schema") != INDEX_SCHEMA:
         if required:
-            raise ForgeError("API index was built by an older forge", "run: cpforge index")
+            raise ForgeError("API index was built by another forge version", "run: cpforge index")
         return None
-    _CACHE[key] = idx
-    return idx
+    _CACHE[key] = Index(meta, d)
+    return _CACHE[key]
 
 
 def class_chain(idx: dict, name: str) -> list[str]:
@@ -274,40 +351,53 @@ def find_member(idx: dict, cls: str, member: str) -> dict | None:
 
 
 def search(idx: dict, query: str, kind: str = "any", limit: int = 40) -> list[dict]:
+    """Names matching every word of the query: exact first, then prefix, then anywhere."""
     words = query.lower().split() or [""]
     q = "".join(words)
     exact, prefix, sub = [], [], []
 
-    def bucket(name: str, item: dict):
+    def rank(name: str) -> list | None:
         n = name.lower()
         if n == q:
-            exact.append(item)
-        elif n.startswith(q) or (len(words) > 1 and n.startswith(words[0]) and all(w in n for w in words)):
-            prefix.append(item)
-        elif all(w in n for w in words):
-            sub.append(item)
+            return exact
+        if n.startswith(q) or (len(words) > 1 and n.startswith(words[0]) and all(w in n for w in words)):
+            return prefix
+        return sub if all(w in n for w in words) else None
 
+    def where(f: dict) -> str:
+        return f"{f['file']}:{f['line']}" if f["file"] else f["origin"]
+
+    # The result row is built only for a name that matched: an index holds a few hundred thousand members.
     api = idx["api"]
     if kind in ("any", "class"):
         for name, c in api["classes"].items():
-            bucket(name, {"kind": c["kind"], "name": name, "parent": c.get("parent"), "origin": c["origin"],
-                          "where": f"{c['file']}:{c['line']}" if c["file"] else c["origin"]})
+            to = rank(name)
+            if to is not None:
+                to.append({"kind": c["kind"], "name": name, "parent": c.get("parent"), "origin": c["origin"],
+                           "where": where(c)})
     if kind in ("any", "enum"):
         for name, e in api["enums"].items():
-            bucket(name, {"kind": "enum", "name": name, "values": list(e["values"])[:12], "origin": e["origin"]})
+            to = rank(name)
+            if to is not None:
+                to.append({"kind": "enum", "name": name, "values": list(e["values"])[:12], "origin": e["origin"]})
     if kind in ("any", "func"):
         for cname, c in api["classes"].items():
             for f in c["funcs"]:
-                bucket(f["name"], {"kind": "func", "name": f"{cname}.{f['name']}", "params": f["params"], "ret": f["ret"],
-                                   "mods": f["mods"], "origin": f["origin"],
-                                   "where": f"{f['file']}:{f['line']}" if f["file"] else f["origin"]})
+                to = rank(f["name"])
+                if to is not None:
+                    to.append({"kind": "func", "name": f"{cname}.{f['name']}", "params": f["params"], "ret": f["ret"],
+                               "mods": f["mods"], "origin": f["origin"], "where": where(f)})
         for f in api["globals"]:
-            bucket(f["name"], {"kind": "global", "name": f["name"], "params": f["params"], "ret": f["ret"],
-                               "origin": f["origin"], "where": f"{f['file']}:{f['line']}" if f["file"] else f["origin"]})
+            to = rank(f["name"])
+            if to is not None:
+                to.append({"kind": "global", "name": f["name"], "params": f["params"], "ret": f["ret"],
+                           "origin": f["origin"], "where": where(f)})
     if kind in ("any", "field"):
         for cname, c in api["classes"].items():
             for f in c["fields"]:
-                bucket(f["name"], {"kind": "field", "name": f"{cname}.{f['name']}", "type": f["type"], "origin": f["origin"]})
+                to = rank(f["name"])
+                if to is not None:
+                    to.append({"kind": "field", "name": f"{cname}.{f['name']}", "type": f["type"], "origin": f["origin"]})
     return (exact + prefix + sub)[:limit]
 
 
@@ -317,19 +407,16 @@ GAME_ORIGINS = ("vanilla", "native", "native?")
 
 
 def stored_versions() -> list[dict]:
-    """Every index kept under the forge home (one per game exe version)."""
+    """Every index kept under the forge home (one per game exe version); reads the headers only."""
     out = []
-    for p in sorted((home_dir() / "index").glob("*/index.json.gz")):
-        try:
-            with gzip.open(p, "rt", encoding="utf-8") as f:
-                head = json.load(f)
-        except (OSError, EOFError, ValueError, zlib.error):
-            continue
-        if not isinstance(head, dict):
+    root = home_dir() / "index"
+    for d in sorted(p for p in root.iterdir() if p.is_dir()) if root.is_dir() else []:
+        head = read_meta(d)
+        if head is None:
             continue
         gv = head.get("game_version") or {}
-        out.append({"version": p.parent.name, "patch": gv.get("patch"), "schema": head.get("schema"),
-                    "built": head.get("built"), "counts": head.get("counts"), "path": str(p)})
+        out.append({"version": d.name, "patch": gv.get("patch"), "schema": head.get("schema"),
+                    "built": head.get("built"), "counts": head.get("counts"), "path": str(d)})
     return out
 
 
@@ -342,11 +429,9 @@ def load_version(spec: str) -> dict:
         raise ForgeError(f"no stored index for '{spec}' (stored: {have})",
                          "run cpforge index on each game version you want to compare; old indexes are kept")
     v = hit[-1]
-    with gzip.open(v["path"], "rt", encoding="utf-8") as f:
-        idx = json.load(f)
-    if not isinstance(idx.get("schema"), int) or idx["schema"] < 2:
-        raise ForgeError(f"index for {spec} is too old to compare", "rebuild it with cpforge index on that version")
-    return idx
+    if v["schema"] != INDEX_SCHEMA:
+        raise ForgeError(f"index for {spec} was built by another forge version", "rebuild it with cpforge index on that version")
+    return Index(read_meta(Path(v["path"])), Path(v["path"])).full()
 
 
 def _game_api(idx: dict) -> dict:
@@ -368,8 +453,8 @@ def _sig(f: dict) -> str | None:
     return f"({f.get('params', '')}) -> {f.get('ret', '')}"
 
 
-def diff(old: dict, new: dict, limit: int = 200) -> dict:
-    """What a patch removed, added or changed in the game's script API and TweakDB."""
+def diff(old: dict, new: dict, limit: int | None = 200) -> dict:
+    """What a patch removed, added or changed in the game's script API and TweakDB (limit=None: uncut lists)."""
     a, b = _game_api(old), _game_api(new)
     removed_classes = sorted(set(a["classes"]) - set(b["classes"]))
     added_classes = sorted(set(b["classes"]) - set(a["classes"]))
@@ -395,7 +480,7 @@ def diff(old: dict, new: dict, limit: int = 200) -> dict:
     ta, tb = set(old.get("tweak_records", {})), set(new.get("tweak_records", {}))
 
     def cap(items):
-        return items[:limit]
+        return items if limit is None else items[:limit]
 
     out = {
         "old": {"version": (old.get("game_version") or {}).get("exe_file_version"), "patch": (old.get("game_version") or {}).get("patch")},
@@ -422,8 +507,21 @@ def diff(old: dict, new: dict, limit: int = 200) -> dict:
     return out
 
 
+LISTS = ("classes_removed", "classes_added", "members_removed", "members_added", "signatures_changed",
+         "classes_reparented", "enums_removed", "enum_values_removed", "globals_removed", "globals_added",
+         "tweak_records_removed", "tweak_records_added")
+
+
+def cut(d: dict, limit: int) -> dict:
+    """A diff with every list shortened for printing; `summary` keeps the full counts."""
+    return {k: (v[:limit] if k in LISTS else v) for k, v in d.items()}
+
+
 def affected_hooks(d: dict, files: list[Path]) -> list[dict]:
-    """Hooks in the given .reds files that point at something the patch removed."""
+    """Hooks in the given .reds files that point at something the patch removed.
+
+    d must be an uncut diff (limit=None): a shortened removal list hides hooks.
+    """
     gone_classes = set(d["classes_removed"])
     gone_members = {(m["class"], m["member"]) for m in d["members_removed"]}
     hits = []

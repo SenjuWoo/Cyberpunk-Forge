@@ -10,7 +10,7 @@ import zipfile
 from pathlib import Path, PurePosixPath
 
 from . import __version__
-from .project import load_manifest
+from .project import SEMVER, git_state, load_manifest, prune_packages
 from .util import ForgeError, iter_files, save_json, sha256_file
 
 FIXED_TIME = (1980, 1, 1, 0, 0, 0)
@@ -36,6 +36,13 @@ TEXT_EXT = {".reds", ".lua", ".yaml", ".yml", ".xl", ".xml", ".json", ".md", ".t
 
 def _excluded(relpath: str, extra: list[str]) -> bool:
     return any(fnmatch.fnmatch(relpath, pat) for pat in (*DEV_EXCLUDE, *extra))
+
+
+def scan_file(path: Path, name: str) -> list[dict]:
+    """scan_secrets on a file, read only when it is a text type small enough to hold a key."""
+    if PurePosixPath(name).suffix.lower() not in TEXT_EXT or path.stat().st_size > 4 << 20:
+        return []
+    return scan_secrets(name, path.read_bytes())
 
 
 def scan_secrets(name: str, data: bytes) -> list[dict]:
@@ -84,11 +91,41 @@ def build(root: Path, out: Path | None = None) -> dict:
     receipt = {"tool": f"cpforge {__version__}", "project": m["id"], "version": m["version"],
                "built": time.strftime("%Y-%m-%dT%H:%M:%S"), "zip": zpath.name, "sha256": digest,
                "inputs": [{"path": r, "sha256": hashlib.sha256(f.read_bytes()).hexdigest()} for r, f in sorted(files)],
+               "source": git_state(root),
                "not_covered": ["runtime load in game", "gameplay"]}
     save_json(dist / f"{m['id']}-{m['version']}.receipt.json", receipt)
     result = {"zip": str(zpath), "sha256": digest, "files": len(files)}
+    if out is None:
+        result["pruned"] = _keep_one_rollback(dist, m)
     result["validation"] = validate(zpath)
     return result
+
+
+def _version_key(v: str) -> tuple:
+    m = SEMVER.match(v)
+    return tuple(int(x) for x in m.groups()) if m else (-1, -1, -1)
+
+
+def _keep_one_rollback(dist: Path, m: dict) -> list[str]:
+    """dist/ keeps the package just built; dist/known-good keeps the newest earlier one. The rest goes.
+
+    Applies to the project's own dist folder only (not to --out), and only to
+    files named <id>-<version>.zip / .zip.sha256 / .receipt.json.
+    """
+    import shutil
+    current = m["version"]
+    kg = dist / "known-good"
+    prefix = m["id"] + "-"
+    earlier = {f.name[len(prefix):-4]: f for d in (dist, kg) if d.is_dir() for f in d.glob(prefix + "*.zip")
+               if f.name[len(prefix):-4] != current and SEMVER.match(f.name[len(prefix):-4])}
+    keep_kg: set[str] = set()
+    if earlier:
+        best = max(earlier, key=_version_key)
+        keep_kg = {best}
+        if earlier[best].parent != kg:
+            kg.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(earlier[best], kg / earlier[best].name)
+    return prune_packages(dist, m["id"], {current}) + ["known-good/" + n for n in prune_packages(kg, m["id"], keep_kg)]
 
 
 def validate(zpath: Path) -> dict:

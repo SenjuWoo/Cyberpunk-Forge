@@ -17,7 +17,7 @@ import shutil
 from pathlib import Path
 
 from . import __version__
-from .util import TEMPLATES_DIR, ForgeError, load_json, save_json
+from .util import TEMPLATES_DIR, ForgeError, inside, load_json, save_json
 
 MANIFEST = "cpforge.json"
 SEMVER = re.compile(r"^(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$")
@@ -155,7 +155,10 @@ def new_project(name: str, kinds: list[str], out_dir: Path, author: str = "", de
 
 def read_version_mirror(root: Path, vf: dict) -> tuple[str | None, str]:
     """(version found, "") or (None, why it could not be read) for one manifest version_files entry."""
-    p = root / str(vf.get("path", ""))
+    try:
+        p = inside(root, vf.get("path") or "", "version_files path")
+    except ForgeError:
+        return None, "path is outside the project"
     if not vf.get("path") or not p.is_file():
         return None, "file not found"
     try:
@@ -183,7 +186,7 @@ def bump(root: Path, part: str) -> dict:
         raise ForgeError(f"cannot bump '{old}' with '{part}'", "use major, minor, patch or an explicit X.Y.Z")
     changed = []
     # Keep the last good package before the version moves.
-    kept = None
+    kept, pruned = None, []
     dist = root / "dist"
     old_zip = dist / f"{m['id']}-{old}.zip"
     if old_zip.is_file():
@@ -191,13 +194,15 @@ def bump(root: Path, part: str) -> dict:
         kg.mkdir(parents=True, exist_ok=True)
         shutil.copy2(old_zip, kg / old_zip.name)
         kept = str(kg / old_zip.name)
+        # One rollback: the package just kept replaces the ones kept by earlier bumps.
+        pruned = prune_packages(kg, m["id"], keep={old})
     skipped = []
     for vf in m.get("version_files", []):
         found, why = read_version_mirror(root, vf)
         if found is None:
             skipped.append({"path": vf.get("path"), "why": why})
             continue
-        p = root / vf["path"]
+        p = inside(root, vf["path"], "version_files path")
         text = p.read_text(encoding="utf-8")
         hit = re.compile(vf["pattern"]).search(text)
         text = text[: hit.start("v")] + new + text[hit.end("v"):]
@@ -215,11 +220,70 @@ def bump(root: Path, part: str) -> dict:
             text = text[:idx] + head + text[idx:] if idx >= 0 else text + "\n" + head
             cl.write_text(text, encoding="utf-8", newline="\n")
             changed.append("CHANGELOG.md")
-    out = {"old": old, "new": new, "changed": changed, "known_good": kept, "skipped": skipped,
-           "next": "write the CHANGELOG.md entry, then cpforge check and cpforge package"}
+    out = {"old": old, "new": new, "changed": changed, "known_good": kept, "pruned": pruned, "skipped": skipped,
+           "next": f"write the CHANGELOG.md entry, cpforge verify, cpforge package, then commit and `git tag v{new}`"}
     if skipped:
         out["warning"] = "some version mirrors were not updated: fix their path or pattern in cpforge.json"
     return out
+
+
+PACKAGE_FILE = r"-(\d+\.\d+\.\d+[^/\\]*?)(?:\.zip|\.zip\.sha256|\.receipt\.json)$"
+
+
+def prune_packages(folder: Path, mod_id: str, keep: set[str]) -> list[str]:
+    """Delete this mod's package files (<id>-<version>.zip, .zip.sha256, .receipt.json) of versions not in keep.
+
+    Only files the forge names this way are touched; returns what was removed.
+    """
+    removed = []
+    rx = re.compile("^" + re.escape(mod_id) + PACKAGE_FILE)
+    for f in sorted(folder.iterdir()) if folder.is_dir() else []:
+        hit = rx.match(f.name) if f.is_file() else None
+        if hit and hit.group(1) not in keep:
+            f.unlink()
+            removed.append(f.name)
+    return removed
+
+
+def _git(root: Path, *args: str) -> tuple[int, str]:
+    import subprocess
+    try:
+        p = subprocess.run(["git", *args], cwd=str(root), capture_output=True, text=True, errors="replace", timeout=60)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return 127, str(e)
+    return p.returncode, (p.stdout + p.stderr).strip()
+
+
+def git_start(root: Path, name: str) -> dict:
+    """Start the project as a Git repository with a first commit (one source tree; releases are tags).
+
+    Left alone when the folder already belongs to a repository. Every outcome is
+    reported; none of them fails `cpforge new`.
+    """
+    code, out = _git(root, "rev-parse", "--is-inside-work-tree")
+    if code == 127:
+        return {"started": False, "why": "git was not found on PATH", "fix": "install Git, then: git init"}
+    if code == 0 and out.splitlines()[-1:] == ["true"]:
+        return {"started": False, "why": "the folder is already inside a Git repository"}
+    code, out = _git(root, "init", "--quiet")
+    if code != 0:
+        return {"started": False, "why": out[-200:]}
+    _git(root, "add", "-A")
+    code, out = _git(root, "commit", "--quiet", "-m", f"Start {name} (cpforge {__version__})")
+    if code != 0:
+        return {"started": True, "committed": False, "why": out[-200:],
+                "fix": 'set git user.name and user.email, then: git commit -m "Start"'}
+    return {"started": True, "committed": True}
+
+
+def git_state(root: Path) -> dict | None:
+    """Commit and cleanliness of the project's repository for a build receipt; None when it has none."""
+    code, top = _git(root, "rev-parse", "--show-toplevel")
+    if code != 0 or not top or Path(top.splitlines()[-1]).resolve() != Path(root).resolve():
+        return None  # no repository of its own (a parent's repository says nothing about this project)
+    code, head = _git(root, "rev-parse", "HEAD")
+    _, dirty = _git(root, "status", "--porcelain")
+    return {"commit": head if code == 0 else None, "clean": not dirty}
 
 
 def changelog_entries(root: Path) -> list[dict]:

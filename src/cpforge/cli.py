@@ -1,16 +1,42 @@
-"""cpforge command line. Every command prints JSON; exit 0 = ok, 1 = findings, 2 = named failure, 3 = bug."""
+"""cpforge command line. Every command prints JSON; exit 0 = ok, 1 = findings, 2 = named failure, 3 = bug.
+
+Only what every command needs is imported here; each command imports its own
+module when it runs, so `cpforge hash` never pays for the YAML or index code.
+"""
 from __future__ import annotations
 
 import argparse
 import json
-import re
 import sys
 import time
-import traceback
 from pathlib import Path
 
 from . import __version__
-from .util import ForgeError, emit, home_dir, resource_hash, tweakdb_id
+from .util import ForgeError, emit, home_dir, pick, resource_hash, tweakdb_id
+
+
+class UsageError(ForgeError):
+    """A command line argparse rejected: reported as JSON like every other failure."""
+
+
+class _NoFormat:
+    """Stands in for the help formatter while the parser is being built."""
+
+    def __getattr__(self, name):
+        return lambda *args, **kwargs: ""
+
+
+class Parser(argparse.ArgumentParser):
+    # argparse builds a help formatter for every add_argument call to validate the
+    # metavar, which imports shutil and (3.14) the colour theme: about 50 ms that a
+    # run printing JSON never uses. The real formatter is made when help is printed.
+    building = False
+
+    def _get_formatter(self):
+        return _NoFormat() if Parser.building else super()._get_formatter()
+
+    def error(self, message):
+        raise UsageError(message, self.format_usage().strip())
 
 
 def _game(args):
@@ -82,11 +108,13 @@ def cmd_api(args):
     if args.action == "diff":
         if len(args.query) != 2:
             raise ForgeError("api diff needs two versions", "cpforge api diff <old> <new>  (see cpforge api versions)")
-        d = I.diff(I.load_version(args.query[0]), I.load_version(args.query[1]), args.limit)
+        full = I.diff(I.load_version(args.query[0]), I.load_version(args.query[1]), None)
+        d = I.cut(full, args.limit)
         if args.project or (Path.cwd() / "cpforge.json").is_file():
             from .util import iter_files
             root = _project(args)
-            d["project_hooks_affected"] = I.affected_hooks(d, list(iter_files(root / "game", (".reds",))))
+            # Judged against the uncut lists: --limit only shortens what is printed.
+            d["project_hooks_affected"] = I.affected_hooks(full, list(iter_files(root / "game", (".reds",))))
         return d, (1 if d.get("project_hooks_affected") else 0)
     if not args.query:
         raise ForgeError(f"api {args.action} needs a name or text", f"cpforge api {args.action} <query>")
@@ -118,6 +146,15 @@ def cmd_tweak(args):
     args.query = " ".join(args.query)
     root = _game(args)
     tdb = TweakDB(root)
+    if args.action == "search":
+        words = args.query.lower().split()
+        names, source = tdb.names(), list(tdb.sources)
+        if not names:  # no REDmod .str: fall back to the names in the index of .tweak sources
+            idx = I.load(root, required=False)
+            names, source = (list(idx["tweak_records"]), ["index of tools/redmod/tweaks"]) if idx else ([], [])
+        hits = [n for n in names if all(w in n.lower() for w in words)]
+        hits.sort(key=lambda n: (len(n), n))
+        return {"query": args.query, "count": len(hits), "results": hits[: args.limit], "name_source": source}, 0
     idx = I.load(root, required=False)
     if args.action == "show":
         name = args.query
@@ -142,21 +179,14 @@ def cmd_tweak(args):
         if mods:
             out["changed_by_installed_tweaks"] = mods
         return out, (0 if out["exists_in_tweakdb"] or src or mods else 1)
-    if args.action == "exists":
-        names = [n.strip() for n in args.query.split(",") if n.strip()]
-        in_bin = {n: tdb.exists(n) for n in names}
-        # Some vanilla records exist only in the .tweak sources (Vehicle.vehicle_list on 2.5).
-        in_src = {n: bool(idx and n in idx["tweak_records"]) for n in names}
-        res = {n: in_bin[n] or in_src[n] for n in names}
-        where = {n: ("tweakdb.bin" if in_bin[n] else "vanilla .tweak source" if in_src[n] else None) for n in names}
-        return {"exists": res, "found_in": where, "sources": tdb.sources + (["index of tools/redmod/tweaks"] if idx else [])}, \
-            (0 if all(res.values()) else 1)
-    words = args.query.lower().split()
-    names = tdb.names() or (list(idx["tweak_records"]) if idx else [])
-    hits = [n for n in names if all(w in n.lower() for w in words)]
-    hits.sort(key=lambda n: (len(n), n))
-    return {"query": args.query, "count": len(hits), "results": hits[: args.limit],
-            "name_source": tdb.sources or (["index of tools/redmod/tweaks"] if idx else [])}, 0
+    names = [n.strip() for n in args.query.split(",") if n.strip()]
+    in_bin = {n: tdb.exists(n) for n in names}
+    # Some vanilla records exist only in the .tweak sources (Vehicle.vehicle_list on 2.5).
+    in_src = {n: bool(idx and n in idx["tweak_records"]) for n in names}
+    res = {n: in_bin[n] or in_src[n] for n in names}
+    where = {n: ("tweakdb.bin" if in_bin[n] else "vanilla .tweak source" if in_src[n] else None) for n in names}
+    return {"exists": res, "found_in": where, "sources": tdb.sources + (["index of tools/redmod/tweaks"] if idx else [])}, \
+        (0 if all(res.values()) else 1)
 
 
 def cmd_res(args):
@@ -255,11 +285,15 @@ def cmd_logs(args):
 
 
 def cmd_new(args):
-    from .project import make_id, new_project
+    import re
+
+    from .project import git_start, make_id, new_project
     # Default folder: the name without spaces, minus what a folder name cannot hold on Windows.
     folder = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "", args.name.replace(" ", "")).rstrip(". ") or make_id(args.name)
     out = Path(args.out) if args.out else Path.cwd() / folder
-    return new_project(args.name, args.kind or ["redscript"], out, args.author or "", args.description or "", args.force), 0
+    res = new_project(args.name, args.kind or ["redscript"], out, args.author or "", args.description or "", args.force)
+    res["git"] = {"started": False, "why": "--no-git"} if args.no_git else git_start(out, args.name)
+    return res, 0
 
 
 def cmd_templates(args):
@@ -302,6 +336,12 @@ def cmd_package(args):
     return res, (0 if res["validation"]["ok"] else 1)
 
 
+def cmd_verify(args):
+    from .verify import verify
+    res = verify(_project(args), args.game, args.quick)
+    return res, (0 if res["ok"] else 1)
+
+
 def cmd_validate(args):
     from .package import validate
     res = validate(Path(args.zip))
@@ -334,14 +374,42 @@ def cmd_explain(args):
     return {"matches": hits, "hint": None if hits else "no known signature; cpforge logs shows the surrounding lines"}, 0
 
 
-def parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="cpforge", description="Cyberpunk Forge: make, check and ship Cyberpunk 2077 mods.")
+class _Skipped:
+    """Stands in for a subcommand that this run does not need: its arguments are not built."""
+
+    def add_argument(self, *args, **kwargs):
+        pass
+
+
+def parser(only: str | None = None) -> argparse.ArgumentParser:
+    """The whole command line, or with `only` just that one command.
+
+    Building every subcommand costs about as much as starting Python itself, so a
+    normal run builds the one it was asked for; help, capabilities and an unknown
+    command build them all.
+    """
+    Parser.building = True
+    try:
+        return _build(only)
+    finally:
+        Parser.building = False
+
+
+def _build(only: str | None) -> argparse.ArgumentParser:
+    p = Parser(prog="cpforge", description="Cyberpunk Forge: make, check and ship Cyberpunk 2077 mods. "
+               "Every command prints one JSON document; --pick and --compact trim it.")
     p.add_argument("--version", action="version", version=f"cpforge {__version__}")
-    sub = p.add_subparsers(dest="cmd", required=True)
+    # prog given: without it add_subparsers builds a help formatter just to work the name out
+    sub = p.add_subparsers(dest="cmd", required=True, metavar="<command>", prog="cpforge")
 
     def add(name, fn, desc):
+        if only is not None and name != only:
+            return _Skipped()
         sp = sub.add_parser(name, description=desc, help=desc)
         sp.add_argument("--game", help="game folder (default: auto-detect, or CP2077_ROOT)")
+        sp.add_argument("--pick", metavar="PATH", help="print only this part of the result: a dotted path such as "
+                        "game.version or errors.0.code; several, comma-separated")
+        sp.add_argument("--compact", action="store_true", help="JSON without indentation")
         sp.set_defaults(fn=fn)
         return sp
 
@@ -401,7 +469,10 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--author", help="author name for the manifest")
     s.add_argument("--description", help="one-line description")
     s.add_argument("--force", action="store_true", help="add to a non-empty folder")
+    s.add_argument("--no-git", action="store_true", help="do not start a Git repository in the new project")
     for name, fn, desc in (("check", cmd_check, "validate a project against the installed game"),
+                           ("verify", cmd_verify, "every check on a project in one run (check, compile, package, zip "
+                                                 "validation, deploy preview), ending in one failures list"),
                            ("compile", cmd_compile, "compile the project's redscript with the game's compiler (scratch copy, no dialogs)"),
                            ("build", cmd_build, "build source/: RED4ext plugin (CMake), archive (WolvenKit CLI)"),
                            ("package", cmd_package, "deterministic release zip from game/, with validation and receipt"),
@@ -413,6 +484,9 @@ def parser() -> argparse.ArgumentParser:
         s.add_argument("--project", help="project folder (default: current folder or a parent with cpforge.json)")
         if name == "check":
             s.add_argument("--compile", action="store_true", help="also compile redscript with the game's compiler")
+        if name == "verify":
+            s.add_argument("--quick", action="store_true", help="skip the redscript compile (seconds instead of a "
+                           "compile run); the result lists it under skipped")
         if name == "compile":
             s.add_argument("--deps", default="auto", help="auto (manifest script_dependencies) | none | all | A,B")
             s.add_argument("--timeout", type=int, default=180, help="seconds before scc is stopped")
@@ -432,14 +506,48 @@ def parser() -> argparse.ArgumentParser:
     return p
 
 
-def _log(argv, code, seconds):
+LOG_LIMIT = 1 << 20
+
+
+def _log(argv, code, seconds, error=None):
+    """One line per run in <home>/logs/cpforge.log; a failed run keeps its error text. One older file is kept."""
     try:
         d = home_dir() / "logs"
         d.mkdir(parents=True, exist_ok=True)
-        with open(d / "cpforge.log", "a", encoding="utf-8") as f:
-            f.write(json.dumps({"t": time.strftime("%Y-%m-%dT%H:%M:%S"), "argv": argv, "exit": code, "s": seconds}) + "\n")
+        log = d / "cpforge.log"
+        try:
+            if log.stat().st_size > LOG_LIMIT:
+                log.replace(d / "cpforge.log.1")
+        except OSError:
+            pass
+        entry = {"t": time.strftime("%Y-%m-%dT%H:%M:%S"), "v": __version__, "argv": argv, "exit": code, "s": seconds}
+        if error:
+            entry["error"] = error
+        with open(log, "a", encoding="utf-8") as f:
+            f.write(json.dumps(entry) + "\n")
     except OSError:
         pass
+
+
+def _commands(p: argparse.ArgumentParser) -> list[str]:
+    return [n for a in p._subparsers._group_actions for n in a.choices]
+
+
+def _usage_failure(e: UsageError, argv: list[str], p: argparse.ArgumentParser) -> dict:
+    """What was wrong, the usage line of the command it belongs to, and a call that works."""
+    import difflib
+    out = {"error": str(e), "usage": e.fix}
+    names = _commands(p)
+    first = next((a for a in argv if not a.startswith("-")), None)
+    if first is None:
+        out["fix"] = "name a command: cpforge capabilities lists them (try: cpforge doctor)"
+    elif first not in names:
+        close = difflib.get_close_matches(first, names, n=3, cutoff=0.5)
+        out["did_you_mean"] = close
+        out["fix"] = (f"cpforge {close[0]} --help" if close else "cpforge capabilities lists every command")
+    else:
+        out["fix"] = f"cpforge {first} --help shows every argument of this command"
+    return out
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -448,19 +556,34 @@ def main(argv: list[str] | None = None) -> int:
         sys.stdout.reconfigure(encoding="utf-8")
     except (AttributeError, ValueError):
         pass
-    args = parser().parse_args(argv)
+    if argv == ["--version"]:
+        print(f"cpforge {__version__}")
+        return 0
     t = time.time()
+    first = next((a for a in argv if not a.startswith("-")), None)
+    p = parser(first)
+    if first is None or first not in _commands(p):
+        p = parser()
+    compact = "--compact" in argv
+    error = None
     try:
+        args = p.parse_args(argv)
         result, code = args.fn(args)
-        emit(result)
+        if args.pick:
+            result = pick(result, args.pick)
+        emit(result, compact)
+    except UsageError as e:
+        emit(_usage_failure(e, argv, p), compact)
+        code, error = e.code, str(e)
     except ForgeError as e:
-        emit({"error": str(e), "fix": e.fix})
-        code = e.code
+        emit({"error": str(e), "fix": e.fix}, compact)
+        code, error = e.code, str(e)
     except KeyboardInterrupt:
         code = 130
     except Exception as e:  # report bugs as JSON too, with the trace for the issue tracker
-        emit({"error": f"internal error: {e}", "trace": traceback.format_exc().splitlines()[-6:],
-              "fix": "report this with the command you ran"})
-        code = 3
-    _log(argv, code, round(time.time() - t, 2))
+        import traceback
+        trace = traceback.format_exc().splitlines()
+        emit({"error": f"internal error: {e}", "trace": trace[-6:], "fix": "report this with the command you ran"}, compact)
+        code, error = 3, f"{e.__class__.__name__}: {e} | " + " | ".join(x.strip() for x in trace[-4:])
+    _log(argv, code, round(time.time() - t, 2), error and error[:600])
     return code

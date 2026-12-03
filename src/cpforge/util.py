@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import functools
-import hashlib
 import json
 import os
 import struct
@@ -71,12 +70,57 @@ def home_status() -> dict:
     return dict(_resolve_home(*_home_key())[1])
 
 
-def emit(value) -> None:
-    text = json.dumps(value, indent=2, ensure_ascii=False, default=str)
+def pick(value, paths: str):
+    """The part of a result named by dotted paths (`game.version`, `errors.0.code`); several, comma-separated.
+
+    One path gives the value itself, several give {path: value}. A path that does not
+    exist is a named failure that lists what the level it stopped at does hold.
+    """
+    def one(path: str):
+        cur = value
+        walked: list[str] = []
+        for seg in path.split("."):
+            if isinstance(cur, dict) and seg in cur:
+                cur = cur[seg]
+            elif isinstance(cur, list) and seg.lstrip("-").isdigit() and -len(cur) <= int(seg) < len(cur):
+                cur = cur[int(seg)]
+            else:
+                have = (", ".join(map(str, cur)) if isinstance(cur, dict) and cur
+                        else f"indexes 0..{len(cur) - 1}" if isinstance(cur, list) and cur
+                        else f"nothing below it (a {type(cur).__name__})")
+                at = ".".join(walked) or "the top level"
+                raise ForgeError(f"--pick {path}: no '{seg}' at {at}", f"{at} has: {have}")
+            walked.append(seg)
+        return cur
+    names = [p.strip() for p in paths.split(",") if p.strip()]
+    if not names:
+        raise ForgeError("--pick needs a path", "example: cpforge doctor --pick game.version")
+    return one(names[0]) if len(names) == 1 else {n: one(n) for n in names}
+
+
+def emit(value, compact: bool = False) -> None:
+    """One JSON document on stdout. compact drops the indentation (about a third fewer bytes for an agent)."""
+    kw: dict = {"separators": (",", ":")} if compact else {"indent": 2}
+    text = json.dumps(value, ensure_ascii=False, default=str, **kw)
     try:
         sys.stdout.write(text + "\n")
     except UnicodeEncodeError:
-        sys.stdout.write(json.dumps(value, indent=2, ensure_ascii=True, default=str) + "\n")
+        sys.stdout.write(json.dumps(value, ensure_ascii=True, default=str, **kw) + "\n")
+
+
+def inside(root: Path, relpath, what: str) -> Path:
+    """root/relpath, refused when it would leave root (`..`, an absolute path, another drive).
+
+    Receipts and manifests travel with a project folder; a path taken from one is
+    never followed outside the folder it belongs to.
+    """
+    base = Path(root).resolve()
+    target = (base / str(relpath)).resolve()
+    if target != base and base not in target.parents:
+        raise ForgeError(f"{what} points outside {base}: {relpath}",
+                         f"paths there are relative to {base} (for example r6/scripts/MyMod/MyMod.reds); "
+                         "inspect or delete the file that names it")
+    return target
 
 
 def load_json(path: Path):
@@ -94,6 +138,7 @@ def save_json(path: Path, value) -> None:
 
 
 def sha256_file(path: Path) -> str:
+    import hashlib
     h = hashlib.sha256()
     with open(path, "rb") as f:
         for chunk in iter(lambda: f.read(1 << 20), b""):
@@ -225,6 +270,29 @@ def rel(path: Path, root: Path) -> str:
 def read_text(path: Path, limit: int | None = None) -> str:
     with open(path, encoding="utf-8", errors="replace") as f:
         return f.read(limit) if limit else f.read()
+
+
+def stat_files(root: Path, suffixes: tuple[str, ...]) -> list[tuple[str, int, int]]:
+    """(path, size, mtime_ns) of every matching file under root, sorted.
+
+    os.scandir hands back size and time with the directory listing on Windows, so
+    this costs one pass over the folders and no stat call per file.
+    """
+    out: list[tuple[str, int, int]] = []
+    stack = [str(root)] if Path(root).is_dir() else []
+    while stack:
+        try:
+            with os.scandir(stack.pop()) as it:
+                for e in it:
+                    if e.is_dir(follow_symlinks=False):
+                        stack.append(e.path)
+                    elif e.name.lower().endswith(suffixes):
+                        st = e.stat()
+                        out.append((e.path, st.st_size, st.st_mtime_ns))
+        except OSError:
+            continue
+    out.sort()
+    return out
 
 
 def iter_files(root: Path, suffixes: tuple[str, ...] | None = None):

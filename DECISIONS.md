@@ -45,3 +45,28 @@
   that SHA before it publishes.
 - **Deterministic packages.** Sorted entries, fixed timestamps, forward
   slashes; the same input gives the same bytes.
+- **One gate** (0.8.0). `tests/gate.py` is the definition of done for the
+  forge, locally and in CI; `cpforge verify` is the same idea for a mod
+  project. Both end in `failures` as `{check, file, cause}` and list what they
+  skipped and why.
+- **The checkout runs itself** (0.8.0). `cpforge.cmd` puts its own `src` first
+  on `PYTHONPATH`, and the launcher on PATH only hands over to it. Nothing that
+  runs the forge depends on an absolute path recorded at install time except
+  that one launcher line, which doctor checks.
+- **Derived data is cached, keyed by what it was derived from** (0.8.0).
+  Installed TweakXL files are parsed once per (size, mtime) into
+  `<home>/cache`; the index is split so a command loads only the section it
+  reads. A cache is never the source of truth: deleting the forge home loses
+  nothing but time.
+- **libyaml when present, same documents either way** (0.8.0). The pure
+  loader rejects tab indentation that libyaml and TweakXL accept, so it retries
+  with tabs expanded.
+- **Paths read from files are confined** (0.8.0). A receipt or manifest travels
+  with a project folder; a path from one is never followed outside the game
+  folder or the project (`util.inside`).
+- **Current plus one rollback** (0.8.0). Packages, known-good zips and skill
+  backups keep the newest earlier copy and remove the rest, and say what they
+  removed. Git and tags hold the history.
+- **The command line is built per command** (0.8.0). Only the requested
+  subcommand's arguments are created, and no help formatter unless help is
+  printed; `capabilities`, help and an unknown command build everything.

@@ -12,7 +12,7 @@ from . import index as idxmod
 from . import redscript, tweaksrc
 from .archive import read_archive
 from .game import find_game, find_tool
-from .package import ALLOWED_ROOTS, scan_secrets
+from .package import ALLOWED_ROOTS, scan_file
 from .project import SEMVER, load_manifest, read_version_mirror
 from .tweakdb import TweakDB, installed_yaml_records, parse_yaml, references, yaml_records
 from .util import KNOWLEDGE_DIR, ForgeError, iter_files, load_json, rel, resource_hash
@@ -76,8 +76,9 @@ def _tweak_check(files: list[Path], rep: Report, root: Path, game: Path | None, 
     parsed = []
     for f in files:
         try:
-            recs = yaml_records(f)
-            parsed.append((f, recs, parse_yaml(f)))
+            doc = parse_yaml(f) or {}
+            recs = yaml_records(f, doc)
+            parsed.append((f, recs, doc))
             for name in recs["records"]:
                 project_records[name] = rel(f, root)
         except ForgeError as e:
@@ -310,12 +311,12 @@ def check_project(root: Path, game_arg: str | None = None, compile_scripts: bool
         r = f.relative_to(game_dir).as_posix()
         if not r.startswith(ALLOWED_ROOTS):
             rep.add("warning", "LAYOUT-ROOT", "file outside the usual game folders", "game/" + r)
-        for s in scan_secrets(r, f.read_bytes() if f.stat().st_size < (4 << 20) else b""):
+        for s in scan_file(f, r):
             rep.add("error", "SECRET", f"looks like a {s['kind']} ({s['match']})", "game/" + r, s["line"])
     for f in iter_files(root / "source"):
         # Build output is skipped: a `build` folder inside source/, not one the project happens to live under.
-        if f.stat().st_size < (4 << 20) and "build" not in f.relative_to(root).parts:
-            for s in scan_secrets(f.name, f.read_bytes()):
+        if "build" not in f.relative_to(root).parts:
+            for s in scan_file(f, f.name):
                 rep.add("warning", "SECRET-SOURCE", f"looks like a {s['kind']} in source/", rel(f, root), s["line"])
     rep.done("layout and secrets")
     for vf in m.get("version_files", []):

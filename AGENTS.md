@@ -15,10 +15,12 @@
 
 | Module | Job |
 |---|---|
-| `cli.py` | argparse, JSON output, exit codes, invocation log |
+| `cli.py` | argparse (one subcommand built per run), JSON output, `--pick`/`--compact`, exit codes, invocation log |
+| `util.py` | forge home, hashes, `inside` (path confinement), `stat_files`, `pick`/`emit` |
+| `verify.py` | `cpforge verify`: every project check, one `failures` list |
 | `game.py` | game discovery (arg, env, Steam, GOG, Epic), versions, frameworks, inventory |
-| `index.py` | API + TweakDB index from REDmod sources, metadata.json, installed .reds |
-| `archive.py`, `tweakdb.py` | binary readers (RDAR, tweakdb.bin, .str), TweakXL YAML |
+| `index.py` | API + TweakDB index from REDmod sources, metadata.json, installed .reds; stored in sections (`meta.json`, `api.json.gz`, `tweaks.json.gz`), loaded on demand |
+| `archive.py`, `tweakdb.py` | binary readers (RDAR, tweakdb.bin, .str), TweakXL YAML (libyaml, per-file cache in the forge home) |
 | `tweaksrc.py` | RED `.tweak` source parser (structure, records, strings) |
 | `resource.py` | WolvenKit JSON: `res check`/`inspect`/`roundtrip`, animset/rig pairing |
 | `redscript.py`, `scc_child.py` | scratch compile through scc_lib.dll (child process, no dialogs), diagnostics parser (0.5 and 1.0 logs), static hook checks |
@@ -29,14 +31,22 @@
 | `deploy.py` | deploy/undeploy with receipt and backups; writes by rename (hard-link safe) |
 | `build.py` | CMake (RED4ext) and WolvenKit CLI (archive) builds |
 | `logs.py`, `conflicts.py`, `nexus.py`, `knowledge.py`, `doctor.py` | as named |
+| `tools/PathTools.ps1`, `tools/release_manifest.py` | user PATH edits for the installers; release manifest |
+| `tests/gate.py` | the gate: suite, command line, templates, cold start, source archive, real game |
 
 ## Loop
 
-1. `python tests/run_tests.py` (offline; fake game tree; must stay green).
-2. A fix starts with a failing test in `tests/test_cpforge.py`.
-3. Against a real install: `cpforge doctor`, `cpforge index`, then
-   `cpforge new T --kind <each>` + `cpforge check --compile` in a temp folder.
-4. Update `CHANGELOG.md`, `STATE.md`, and bump `__version__` together.
+1. `python tests/gate.py --quick` while iterating; `python tests/gate.py`
+   before a commit that ships. It ends in `failures`; done means that list is
+   empty. With the game installed the full gate also runs doctor and a
+   template compile. `python tests/run_tests.py` is the suite alone.
+2. A bug fix starts with a failing test (`tests/test_cpforge.py`,
+   `tests/test_hardening.py`, `tests/test_install_scripts.py`).
+3. A speed change needs a before and after number in the commit or STATE.md.
+4. Update `CHANGELOG.md`, `STATE.md`, `skills/cyberpunk-forge/SKILL.md` and
+   bump `__version__` together. Release: push, wait for CI on that commit, tag
+   `vX.Y.Z` (the Release workflow publishes zip, SHA-256 and manifest), then
+   `Install.ps1` and `cpforge doctor`.
 5. Ordinary bad input (malformed project file, damaged index or game file,
    missing game) is a finding (exit 1) or a named failure (exit 2), never
    exit 3. Exit 3 is reserved for forge bugs.

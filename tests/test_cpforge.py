@@ -1126,14 +1126,17 @@ class NamedFailureTests(Base):
 
     def test_unreadable_index_is_named(self):
         index.build(self.game)
-        (index.index_dir(self.game) / "index.json.gz").write_bytes(b"garbage")
-        index._CACHE.clear()
-        code, d = run_cli("doctor")
-        self.assertEqual(code, 0, d)
-        self.assertIsNone(d["game"]["index"]["built"])
-        code, d = run_cli("api", "search", "Player")
-        self.assertEqual(code, 2, d)
-        self.assertIn("cpforge index", d["fix"])
+        for damaged in ("meta.json", "api.json.gz"):
+            index.build(self.game)
+            (index.index_dir(self.game) / damaged).write_bytes(b"garbage")
+            index._CACHE.clear()
+            code, d = run_cli("doctor")
+            self.assertEqual(code, 0, d)
+            if damaged == "meta.json":
+                self.assertIsNone(d["game"]["index"]["built"])
+            code, d = run_cli("api", "search", "Player")
+            self.assertEqual(code, 2, (damaged, d))
+            self.assertIn("cpforge index", d["fix"])
 
     def test_malformed_project_files_are_findings(self):
         cases = (("redmod", "game/mods/TestMod/info.json", "{bad", "REDMOD-INFO"),
@@ -1374,7 +1377,7 @@ class AppDataRedirectTests(unittest.TestCase):
 
     def test_installers_run_the_guard_before_any_appdata_write(self):
         for name, first_write in (("Install.ps1", "New-Item -ItemType Directory -Force -Path $binDir"),
-                                  ("Uninstall.ps1", "[Environment]::SetEnvironmentVariable")):
+                                  ("Uninstall.ps1", "Remove-ForgeUserPath -Dir")):
             src = (ROOT / name).read_text(encoding="utf-8")
             self.assertIn("appdata_guard.py", src, name)
             self.assertLess(src.index("appdata_guard.py"), src.index(first_write), name)

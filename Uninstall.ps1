@@ -6,6 +6,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
+. (Join-Path $root 'tools\PathTools.ps1')
 $home_ = Join-Path $env:LOCALAPPDATA 'CyberpunkForge'
 $binDir = Join-Path $home_ 'bin'
 
@@ -22,11 +23,9 @@ if (-not $SkipRedirectCheck) {
   if ($LASTEXITCODE -ne 0) { Write-Host "Stopped: the AppData redirect check failed ($LASTEXITCODE). Rerun with -SkipRedirectCheck from a terminal the Claude desktop app did not start."; exit 4 }
 }
 
-$userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
-if ($userPath) {
-  $parts = $userPath -split ';' | Where-Object { $_ -and ($_ -ne $binDir) }
-  [Environment]::SetEnvironmentVariable('Path', ($parts -join ';'), 'User')
-}
+# Raw registry edit, not [Environment]::SetEnvironmentVariable: that writes back the
+# expanded PATH and turns %VAR% entries into literals.
+[void](Remove-ForgeUserPath -Dir $binDir)
 if (Test-Path $binDir) { Remove-Item -Recurse -Force $binDir }
 Write-Host 'launcher and PATH entry removed'
 

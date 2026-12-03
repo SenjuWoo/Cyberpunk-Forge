@@ -1,6 +1,7 @@
 """Find the installed game and read what is installed. Read-only."""
 from __future__ import annotations
 
+import functools
 import json
 import os
 import re
@@ -12,6 +13,12 @@ from .util import KNOWLEDGE_DIR, ForgeError, file_version, load_json
 EXE = Path("bin/x64/Cyberpunk2077.exe")
 STEAM_APP = "Cyberpunk 2077"
 GOG_ID = "1423049311"
+
+
+@functools.lru_cache(maxsize=None)
+def _registry(name: str) -> dict:
+    """A knowledge JSON file, read once per process."""
+    return load_json(KNOWLEDGE_DIR / name)
 
 
 def is_game_root(path: Path) -> bool:
@@ -131,7 +138,7 @@ def require_game(explicit: str | None) -> Path:
 
 
 def game_version(root: Path) -> dict:
-    facts = load_json(KNOWLEDGE_DIR / "facts.json")["facts"]
+    facts = _registry("facts.json")["facts"]
     fv = file_version(root / EXE)
     patch = facts["game.versions"]["value"].get(fv or "", None)
     return {
@@ -144,7 +151,7 @@ def game_version(root: Path) -> dict:
 
 
 def frameworks(root: Path) -> list[dict]:
-    reg = load_json(KNOWLEDGE_DIR / "frameworks.json")
+    reg = _registry("frameworks.json")
     out = []
     for fw in reg["frameworks"]:
         present = all((root / m).exists() for m in fw["markers"])
@@ -161,7 +168,7 @@ def framework_map(root: Path) -> dict[str, dict]:
 
 
 def find_tool(tool_id: str) -> str | None:
-    reg = load_json(KNOWLEDGE_DIR / "frameworks.json")
+    reg = _registry("frameworks.json")
     for t in reg["tools"]:
         if t["id"] != tool_id:
             continue
@@ -186,7 +193,7 @@ def find_tool(tool_id: str) -> str | None:
 
 
 def tools() -> list[dict]:
-    reg = load_json(KNOWLEDGE_DIR / "frameworks.json")
+    reg = _registry("frameworks.json")
     return [{"id": t["id"], "name": t["name"], "path": find_tool(t["id"]), "role": t["role"]} for t in reg["tools"]]
 
 

@@ -11,10 +11,30 @@ from . import __version__
 from . import index as idxmod
 from .game import find_game, frameworks, game_version, inventory, tools
 from .project import templates
-from .util import KNOWLEDGE_DIR, TEMPLATES_DIR, ForgeError, home_dir
+from .util import KNOWLEDGE_DIR, PKG_DIR, TEMPLATES_DIR, ForgeError, home_dir
 
 REQUIRED_KNOWLEDGE = ("facts.json", "frameworks.json", "routes.json", "errors.json")
 CORE = ("redscript", "red4ext", "cet", "archivexl", "tweakxl", "codeware")
+
+
+def launcher_status(home: Path) -> dict:
+    """Does the `cpforge` launcher Install.ps1 wrote still point at the checkout that is running?
+
+    A checkout that was moved or renamed leaves the launcher on PATH pointing at
+    the old folder; the command then fails everywhere except from the checkout.
+    """
+    launcher = home / "bin" / "cpforge.cmd"
+    here = PKG_DIR.parents[1]
+    if not launcher.is_file():
+        return {"status": "not installed", "note": "running from the checkout; Install.ps1 puts cpforge on PATH"}
+    try:
+        text = launcher.read_text(encoding="utf-8", errors="replace")
+    except OSError as e:
+        return {"status": "unknown", "launcher": str(launcher), "error": str(e)}
+    if os.path.normcase(str(here)) in os.path.normcase(text):
+        return {"status": "ok", "launcher": str(launcher), "checkout": str(here)}
+    return {"status": "stale", "launcher": str(launcher), "checkout": str(here),
+            "fix": f'run Install.ps1 from {here} (the launcher names another folder)'}
 
 
 def run(game_arg: str | None = None, require_game: bool = False) -> tuple[dict, int]:
@@ -44,14 +64,21 @@ def run(game_arg: str | None = None, require_game: bool = False) -> tuple[dict, 
     if why:
         report["home"].update(reason=why, fix="run cpforge (and Install.ps1) from a terminal the Claude desktop "
                                               "app did not start, or set CPFORGE_HOME outside AppData")
+    report["install"] = launcher_status(home)
+    if report["install"]["status"] == "stale":
+        problems.append({"section": "install", "problem": "the cpforge launcher on PATH points at another folder",
+                         "fix": report["install"]["fix"]})
     # 1. CLI / toolchain
     py_ok = sys.version_info >= (3, 10)
     try:
-        import yaml  # noqa: F401
-        yaml_ok = True
+        import yaml
+        yaml_ok, libyaml = True, hasattr(yaml, "CSafeLoader")
     except ImportError:
-        yaml_ok = False
-    report["cli"] = {"status": "ok" if py_ok and yaml_ok else "fail", "python_3_10_plus": py_ok, "pyyaml": yaml_ok}
+        yaml_ok, libyaml = False, False
+    report["cli"] = {"status": "ok" if py_ok and yaml_ok else "fail", "python_3_10_plus": py_ok, "pyyaml": yaml_ok,
+                     "libyaml": libyaml}
+    if yaml_ok and not libyaml:
+        report["cli"]["note"] = "PyYAML has no libyaml loader here: tweak scans work but run about five times slower"
     if not py_ok:
         problems.append({"section": "cli", "problem": "Python 3.10+ required", "fix": "install Python 3.10 or newer"})
     if not yaml_ok:
@@ -61,7 +88,7 @@ def run(game_arg: str | None = None, require_game: bool = False) -> tuple[dict, 
     for name in REQUIRED_KNOWLEDGE:
         p = KNOWLEDGE_DIR / name
         try:
-            json.loads(p.read_text(encoding="utf-8"))
+            json.loads(p.read_text(encoding="utf-8-sig"))
         except (OSError, ValueError) as e:
             payload_bad.append(f"{name}: {e}")
     tpls = templates() if TEMPLATES_DIR.is_dir() else {}
@@ -84,12 +111,18 @@ def run(game_arg: str | None = None, require_game: bool = False) -> tuple[dict, 
     else:
         fws = frameworks(root)
         missing_core = [f["id"] for f in fws if f["id"] in CORE and not f["installed"]]
-        idx = idxmod.load(root, required=False)
+        # The header only: the index sections are megabytes the doctor has no use for.
+        meta = idxmod.read_meta(idxmod.index_dir(root))
+        if meta and meta.get("schema") == idxmod.INDEX_SCHEMA:
+            index = {"built": meta["built"], "counts": meta["counts"]}
+            stale = idxmod.staleness(root, meta)
+            if stale:
+                index.update(stale=stale, fix="cpforge index")
+        else:
+            index = {"built": None, "fix": "cpforge index"}
         report["game"] = {"status": "ok" if not missing_core else "warn", "root": str(root), "found_by": how,
                           "version": game_version(root), "frameworks": fws, "missing_core": missing_core,
-                          "index": ({"built": idx["built"], "counts": idx["counts"]} if idx
-                                    else {"built": None, "fix": "cpforge index"}),
-                          "inventory": inventory(root)}
+                          "index": index, "inventory": inventory(root)}
     # 4. tools (optional; a missing one only limits what can be checked)
     report["tools"] = tools()
     report["tools_note"] = "optional: WolvenKit CLI packs archives, luajit/luac checks Lua syntax, CMake builds RED4ext plugins"

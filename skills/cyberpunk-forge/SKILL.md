@@ -3,19 +3,21 @@ name: cyberpunk-forge
 description: Make, check, fix, package and publish Cyberpunk 2077 mods with Cyberpunk Forge (cpforge). Use for redscript, Cyber Engine Tweaks Lua, TweakXL, ArchiveXL, RED4ext C++ plugins, Input Loader, Mod Settings, Audioware, REDmod, WolvenKit archives, mod conflicts, broken mods after a game patch, redscript compile errors, CET errors, and Nexus releases.
 ---
 
-# Cyberpunk Forge (cpforge 0.7.2)
+# Cyberpunk Forge (cpforge 0.8.0)
 
 Use the forge as the evidence layer. Never write a class, method, record or
 resource path from memory when `cpforge` can read it from the installed game.
 
 If `cpforge` is not on PATH, run `cpforge.cmd` from the forge folder or
 `<forge>\.venv\Scripts\cpforge.exe`. Every command prints JSON; exit 0 ok,
-1 findings, 2 named failure (read `fix`), 3 bug.
+1 findings, 2 named failure (read `fix`), 3 bug. Keep output small:
+`--pick <path>` prints one part (`cpforge doctor --pick game.version.patch`,
+`cpforge verify --pick failures`), `--compact` drops the indentation.
 
 ## Default sequence
 
 1. `cpforge doctor` - game found, version (2.5 = file version 3.0.88.46235),
-   frameworks and their versions, tools, whether an index exists.
+   frameworks and their versions, tools, whether an index exists or is stale.
 2. `cpforge index` if the doctor says the index is missing (once per patch).
 3. `cpforge plan "<the request>"` - route, templates, docs, steps, what to avoid.
    Read the docs it names: `cpforge knowledge <name>`.
@@ -28,8 +30,10 @@ If `cpforge` is not on PATH, run `cpforge.cmd` from the forge folder or
    - `cpforge res inspect <file.mesh|.app|.ent>` - components, lights, slots,
      materials of a game resource; `cpforge res check` before every WolvenKit
      deserialize; `cpforge res roundtrip` to prove a file survives JSON editing
-6. `cpforge check --compile` - fix every error; read `gaps` and say which
-   checks did not run. `RS-NATIVE-VIA-MOD` means a call compiles only because
+6. `cpforge verify` (check + compile + package + deploy preview; `--quick`
+   skips the compile) - fix everything in `failures`; read `gaps` and
+   `skipped` and say which checks did not run. `cpforge check --compile`
+   gives the full detail. `RS-NATIVE-VIA-MOD` means a call compiles only because
    another installed mod declares it: add that mod to `script_dependencies` or
    use FTLog-style vanilla calls.
 7. Runtime: `cpforge deploy`, the user tests in game, `cpforge logs --mod <Id>`,

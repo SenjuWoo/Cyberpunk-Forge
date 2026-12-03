@@ -1,6 +1,81 @@
 # Plan
 
-## Next
+## 0.8.0 upgrade (audit of 2026-12-03)
+
+Ranked by cost to the user: broken or untrue, fragile, slow or wasteful, untidy.
+A row is `complete` only when its Verify passed; Evidence records the command,
+commit and exit code.
+
+| ID | Task | Status | Depends on | Verify | Evidence |
+|---|---|---|---|---|---|
+| A1 | Installed `cpforge` survives a moved or renamed checkout: `cpforge.cmd` always runs this checkout's `src`, the AppData launcher calls it, doctor reports a launcher that points elsewhere | pending | - | cmd:python tests/gate.py --quick | - |
+| A2 | `api diff --project` judges hooks against the full removal lists, not the `--limit` cut | pending | - | cmd:python tests/run_tests.py | - |
+| A3 | `undeploy`, `deploy` and `bump` refuse receipt or manifest paths that leave the game folder or the project | pending | - | cmd:python tests/run_tests.py | - |
+| A4 | Install/Uninstall edit the user PATH without expanding `%VAR%` entries (REG_EXPAND_SZ kept) | pending | - | cmd:python tests/run_tests.py | - |
+| A5 | A wrong command line answers with JSON on stdout (error, closest command, usage), exit 2, empty stderr | pending | - | cmd:python tests/run_tests.py | - |
+| B1 | Invocation log: bounded size, records the error text of a failed run | pending | - | cmd:python tests/run_tests.py | - |
+| B2 | Doctor says when installed scripts changed since the index was built | pending | C2 | cmd:python tests/run_tests.py | - |
+| B3 | Install from a shell an MSIX app started creates the real AppData folder (WMI) instead of stopping | pending | A4 | cmd:python tests/run_tests.py | - |
+| B4 | `package`, `bump` and the installer keep current plus one rollback and report what they removed | pending | - | cmd:python tests/run_tests.py | - |
+| B5 | `uabs-companion.json`; RED4ext.SDK pin in one lock file checked by a test | pending | - | cmd:python tests/run_tests.py | - |
+| B6 | One gate (`tests/gate.py`, `--quick`) run locally and by CI, ending in a `failures` list; release publishes a manifest | pending | - | cmd:python tests/gate.py | - |
+| C1 | Installed TweakXL YAML: libyaml loader plus a per-file cache in the forge home (`tweak show`, `conflicts`, `check`) | pending | - | cmd:python tests/gate.py --quick | - |
+| C2 | Index stored in sections and loaded on demand; doctor and `api versions` read the small header only | pending | - | cmd:python tests/run_tests.py | - |
+| C3 | Cold start: nothing imported or scanned before a command needs it | pending | - | cmd:python tests/gate.py --quick | - |
+| C4 | `--compact` and `--pick <path>` on every command (smaller output for agents) | pending | A5 | cmd:python tests/run_tests.py | - |
+| D1 | `cpforge verify [--quick]` for a project: every check, one `failures` list | pending | C1 | cmd:python tests/run_tests.py | - |
+| D2 | `cpforge new` starts the project as a Git repository | pending | - | cmd:python tests/run_tests.py | - |
+| D3 | CI matrix on current Pythons (3.15 added); docs, skill, STATE trimmed and in step | pending | all | cmd:python tests/gate.py | - |
+| D4 | Release 0.8.0: push, CI green on the commit, tag, asset hashes, install, doctor | pending | all | cmd:cpforge doctor | - |
+
+## Decisions (findings behind the rows)
+
+Baseline 2026-12-03 on 01467fd, game 2.5 (3.0.88.46235), Python 3.14.10:
+suite 101/101 in 8.8 s; installed `cpforge` exit 127.
+
+- **A1** The checkout was renamed `Cyberpunk Forge` -> `Cyberpunk-Forge`.
+  `cpforge --version` -> exit 127 ("its target is gone"); the AppData launcher
+  names the old folder; `.venv\Lib\site-packages\__editable__.cyberpunk_forge-0.7.2.pth`
+  names the old `src`, so `cpforge.cmd:8` (`.venv python -m cpforge`) fails with
+  ModuleNotFoundError. The suite stayed green because it imports `src` itself.
+- **A2** `cli.py:85` passes `--limit` (default 60) to `index.diff`, which cuts
+  `classes_removed` / `members_removed`; `index.affected_hooks` (index.py:427)
+  then reads the cut lists. A patch removing more than 60 members hides hooks.
+- **A3** `deploy._remove` (deploy.py:134,144) joins receipt paths to the game
+  root and copies `backup` over them unchecked: a project folder received with a
+  crafted `.cpforge/deploy-receipt.json` writes outside the game on `undeploy`.
+  `project.bump` (project.py:200) does the same with `version_files[].path`.
+- **A4** Install.ps1:73 / Uninstall.ps1:27 read the user PATH with
+  `GetEnvironmentVariable` (expanded) and write it back, turning every
+  `%VAR%` entry into a literal.
+- **A5** argparse prints usage to stderr and exits 2 with no JSON.
+- **B1** `cli._log` appends forever (66 KB so far) and stores no error text, so
+  the log cannot explain a failure.
+- **B2** The index is silent about mods installed after it was built
+  (built 2026-11-14; `conflicts` and hook checks read it).
+- **B3** Forge standard: create the top-level AppData folder through a
+  WMI-started process when redirected; 0.7.2 stops with exit 4 instead.
+- **B4** `bump` copies every old zip to `dist/known-good` and never prunes;
+  `package` keeps every zip; the installer keeps every skill backup (6 files).
+- **C1** `installed_yaml_records` parses 1,764 files (31.5 MB) with the pure
+  Python loader: 51.9 s. `tweak show` 50.7 s, `conflicts` 47.9 s. libyaml
+  (`CSafeLoader`, in the wheel: `yaml.__with_libyaml__` True) 10.0 s, same
+  documents; a scandir walk with sizes and mtimes costs 24 ms, so a cache is
+  nearly free to validate.
+- **C2** `index.json.gz` holds 57 MB of JSON: 0.46 s to load for every command
+  that touches it; doctor loads it to print eight counts (1.05 s);
+  `stored_versions` loads every stored index in full. The tweak section alone
+  loads in 71 ms.
+- **C3** `--version` 135 ms against 43 ms for bare Python; first `home_dir()`
+  call 158-252 ms (glob over 123 package folders).
+- Not defects after checking: archive scans (1,749 archives in 1.9 s),
+  tweakdb.bin read (0.36 s), deterministic package, compile driver.
+- Researched 2026-12-03 (GitHub releases): redscript 1.0.4, RED4ext 1.31.1,
+  SDK head still a34f0ad (the pin), CET 1.38.1, TweakXL 1.12.2, ArchiveXL
+  1.28.13, Codeware 1.21.6, WolvenKit 9.1.1, PyYAML 6.0.4, Python 3.15
+  released, 3.10 end of life 2026-10. Game 2.5 is still the latest patch.
+
+## Next (after 0.8.0)
 
 - Opt-in MCP server exposing the same commands (stdio, started by the user's
   agent only when needed).
@@ -17,6 +92,7 @@
 - `res check`: light zones per light submesh (needs the vertex colours from the
   mesh buffer, not in the JSON).
 - Field-type check for `.tweak` and YAML values against the record schema.
+- Scratch compile of the templates on redscript 1.0.4 (tested on 1.0.2).
 
 ## Not planned
 
