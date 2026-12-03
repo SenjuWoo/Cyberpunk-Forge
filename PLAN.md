@@ -26,7 +26,7 @@ commit and exit code.
 | D1 | `cpforge verify [--quick]` for a project: every check, one `failures` list | complete | C1 | cmd:python tests/run_tests.py | cmd:python tests/run_tests.py @ 5962c9e exit=0 |
 | D2 | `cpforge new` starts the project as a Git repository | complete | - | cmd:python tests/run_tests.py | cmd:python tests/run_tests.py @ 5962c9e exit=0 |
 | D3 | CI matrix on current Pythons (3.15 added); docs, skill, STATE trimmed and in step | complete | all | cmd:python tests/gate.py | cmd:python tests/gate.py @ 5962c9e exit=0 |
-| D4 | Release 0.8.0: push, CI green on the commit, tag, asset hashes, install, doctor | pending | all | cmd:cpforge doctor | - |
+| D4 | Release 0.8.0: push, CI green on the commit, tag, asset hashes, install, doctor | complete | all | cmd:cpforge doctor | cmd:cpforge doctor @ f8af0ec exit=0 (installed launcher; CI run 47227455360 green; zip SHA-256 0200c04f...288f85 matches) |
 
 ## Decisions (findings behind the rows)
 

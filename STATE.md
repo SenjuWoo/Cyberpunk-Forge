@@ -1,10 +1,10 @@
 # STATE
 
 Version: **0.8.0** (2026-12-03)
-Last known good release: 0.7.2 (v0.7.2, 1c7cd0a) until v0.8.0 is published
+Last known good release: 0.8.0 (v0.8.0, f8af0ec); rollback: v0.7.2 (1c7cd0a)
 
-NEXT ACTION: release 0.8.0 (PLAN.md row D4): push, CI green on the commit, tag
-`v0.8.0`, verify asset hashes, `Install.ps1`, `cpforge doctor`.
+NEXT ACTION: none open. Pick from "Next (after 0.8.0)" in PLAN.md, or the open
+items below.
 
 ## Goal
 
@@ -43,6 +43,19 @@ after the checkout was renamed; suite 101 tests. Rows and evidence: PLAN.md.
   one-rollback pruning, bounded log with error text, installer creates the
   real AppData folder from a redirected shell, `tests/gate.py`, release
   manifest, CI on Python 3.15.
+
+- Released: CI 11/11 green on f8af0ec (Windows and Linux, Python 3.10, 3.13,
+  3.14, 3.15; templates, install, RED4ext build). Tag v0.8.0 published by the
+  Release workflow. Source zip SHA-256 0200c04f...288f85 = GitHub digest =
+  `.sha256` asset = local `TZ=UTC git archive` of f8af0ec; manifest: 105 files,
+  0 mismatches against the zip. Open alerts: Dependabot 0, code scanning 0,
+  secret scanning 0. `Install.ps1` exit 0 (134 tests); from another folder
+  `cpforge --version` 0.8.0 and `cpforge doctor` ok, exit 0; index rebuilt.
+- Independent verifier: first pass FAIL (junctions blocked undeploy, `new
+  --force` committed existing files, wrong-shape files gave exit 3, rollback
+  choice), all fixed with regression tests; second pass PASS. CI then found two
+  more: help on Python 3.15 (argparse passes a file to `_get_formatter`) and
+  `Get-FileHash` missing when Windows PowerShell is started from PowerShell 7.
 
 ## Open items
 
