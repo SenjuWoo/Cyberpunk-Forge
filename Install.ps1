@@ -70,11 +70,14 @@ function Get-ForgeTreeHashes {
   param([string]$Dir)
   $base = (Resolve-Path -LiteralPath $Dir).ProviderPath.TrimEnd('\')
   $map = @{}
+  $sha = [Security.Cryptography.SHA256]::Create()
   # EnumerateFiles returns paths that start with the string it was given, so the relative name is
   # exact even when $Dir is an 8.3 short path (Get-ChildItem would return long names).
   foreach ($full in [IO.Directory]::EnumerateFiles($base, '*', [IO.SearchOption]::AllDirectories)) {
     $rel = $full.Substring($base.Length).TrimStart('\').ToLowerInvariant()
-    $map[$rel] = (Get-FileHash -LiteralPath $full -Algorithm SHA256).Hash
+    # .NET, not Get-FileHash: Windows PowerShell started from PowerShell 7 inherits its module
+    # path and then cannot load that cmdlet.
+    $map[$rel] = [BitConverter]::ToString($sha.ComputeHash([IO.File]::ReadAllBytes($full)))
   }
   return $map
 }

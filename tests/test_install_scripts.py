@@ -207,3 +207,14 @@ class SourceLauncherTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ScriptCmdletTests(unittest.TestCase):
+    def test_installers_do_not_call_script_cmdlets_that_fail_under_an_inherited_module_path(self):
+        # Windows PowerShell started from PowerShell 7 inherits PSModulePath and cannot load the
+        # script-defined cmdlets of Microsoft.PowerShell.Utility (seen on the CI runners).
+        for name in ("Install.ps1", "Uninstall.ps1", "tools/PathTools.ps1"):
+            code = "\n".join(ln for ln in (ROOT / name).read_text(encoding="utf-8").splitlines()
+                             if not ln.lstrip().startswith("#"))
+            for cmdlet in ("Get-FileHash", "ConvertFrom-StringData", "Import-PowerShellDataFile", "New-TemporaryFile"):
+                self.assertNotIn(cmdlet, code, name)

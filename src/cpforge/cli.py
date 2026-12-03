@@ -32,8 +32,8 @@ class Parser(argparse.ArgumentParser):
     # run printing JSON never uses. The real formatter is made when help is printed.
     building = False
 
-    def _get_formatter(self):
-        return _NoFormat() if Parser.building else super()._get_formatter()
+    def _get_formatter(self, *args, **kwargs):  # 3.15 passes the output file
+        return _NoFormat() if Parser.building else super()._get_formatter(*args, **kwargs)
 
     def error(self, message):
         raise UsageError(message, self.format_usage().strip())
