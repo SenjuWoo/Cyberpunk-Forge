@@ -1,7 +1,7 @@
 # STATE
 
 Version: **0.8.1** (2026-12-05)
-Last known good release: 0.8.0 (v0.8.0, 7ea7dd1); rollback: v0.7.2 (5184467)
+Last known good release: 0.8.1 (v0.8.1, 0276da5); rollback: v0.8.0 (7ea7dd1)
 
 NEXT ACTION: none open. Pick from "Next (after 0.8.0)" in PLAN.md, or the open
 items below.
@@ -43,6 +43,16 @@ lesson in PLAN.md):
   Blender 5.x has no working Collada importer (verified on 5.3.0:
   `bpy.ops.wm.collada_import` fails); gear `maxSpeed` is physical m/s
   (docs-tier fact). Tracked `knowledge/lessons.md` kept in step.
+- Released: full gate green locally (139 tests; the first run's cold-start
+  failure was load noise - 97 ms over bare python on re-measure), CI 14/14
+  green on 0276da5, tag v0.8.1 published by the Release workflow (15/15
+  checks). Source zip SHA-256 7278025a...a1c9 = GitHub digest = `.sha256`
+  asset = local `TZ=UTC git archive` of 0276da5 (789,601 bytes); manifest
+  105 files, 0 mismatches against the shipped zip. Open alerts: Dependabot
+  0, code scanning 0, secret scanning 0; no open PRs or issues.
+  `Install.ps1` exit 0 (139 tests); installed launcher `--version` 0.8.1,
+  `doctor` install ok. All nine lesson files closed via `lesson.py done`;
+  the inbox is empty.
 
 ## Done (0.8.0) - upgrade audit
 

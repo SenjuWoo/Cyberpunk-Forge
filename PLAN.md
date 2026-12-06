@@ -16,6 +16,7 @@ rejected outright, two with their mechanism corrected (L3 scope, L8 cause).
 | L7 | Gear `maxSpeed` is physical m/s (km/h / 3.6 / 2): facts.json `vehicle.gear_maxspeed` (docs tier) + `vehicles.md` | complete | - | cmd:cpforge facts vehicle.gear_maxspeed | vanilla top-gear maxSpeeds counted on 2.5: 29-45; conversion itself docs-tier, not measured in game |
 | L8 | `res check` accepts a folder or `.txt` list file (many-files failure was the `.cmd` launcher's command-line limit, not WolvenKit batching: calls are per-file) | complete | - | cmd:python tests/run_tests.py | repro via installed `cpforge.cmd`: 60 files / 10,889 chars -> "The command line is too long"; test_res_cli_accepts_folder_and_list_file |
 | L9 | `res check` ignores WolvenKit's empty handle (`HandleRefId -1`), which vanilla rigs carry | complete | - | cmd:cpforge res check woman_base.rig --no-game | extracted vanilla `woman_base.rig` (one `-1` in `ikSetups`): ok=false before, ok=true after; test_res_null_handle_is_not_dangling |
+| R1 | Release 0.8.1: push, CI green on the commit, tag, asset hashes, install, doctor | complete | all rows | cmd:python tests/gate.py | cmd:python tests/gate.py @ 0276da5 exit=0 (full gate local, failures []; CI 14/14 on 0276da5, Release 15/15; zip SHA-256 7278025a...a1c9 = GitHub digest = local rebuild; manifest 105 files 0 mismatches; Install.ps1 exit 0, launcher 0.8.1) |
 
 ## 0.8.0 upgrade (audit of 2026-12-03)
 
