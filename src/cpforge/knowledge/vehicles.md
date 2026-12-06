@@ -12,9 +12,10 @@ comparisons, `cpforge` checks). In game the car summons, shows its paints,
 headlights, light bar, plate and taillights, opens its doors on the new hinges,
 deforms in crashes, and sits with its wheels centred in the arches after the
 animset fix in section 4 (CET probe: wheels at x 0.799/0.798, y 1.423/1.422,
-matching the rig). Doors animate on the car's own animset; hood, trunk and
-window animation on it is not verified yet. Confirm against your own base car
-before relying on a number.
+matching the rig). Doors animate on the car's own animset. Hood, trunk and
+window motion cannot be read from slots; section 11 gives the component-transform
+probe that proves them (they were not measured on the Hella build). Confirm
+against your own base car before relying on a number.
 
 ## 1. Pipeline
 
@@ -99,6 +100,14 @@ before relying on a number.
 
 ## 5. Meshes: glb rules and import
 
+- Source model first: Blender 5.x has no working Collada importer
+  (`bpy.ops.wm.collada_import` fails outright), so a source that ships only a
+  `.dae` (BeamNG cars with no `.dts`) cannot come in that way. Read it with a
+  small ElementTree + numpy reader instead (about 180 lines: weld vertices by
+  position/normal/uv value - Blender-exported Collada carries one normal index
+  per face corner - and flip V), emitting the same shape JSON the scene builder
+  takes from the DTS reader. BeamNG `.pc` files of format 2 have no
+  `mainPartName`: the main part is the jbeam part whose `slotType` is `main`.
 - One node per submesh named `submesh_XX_LOD_1`, one material per submesh, at
   most 65k vertices per submesh.
 - glTF space: game (x, y, z) -> glTF (x, z, -y); UV origin top-left; provide
@@ -206,6 +215,13 @@ before relying on a number.
   package, inline4 UI data, inline5 engine data.
 - Wheel sizes come from `vehWheelDimensionsSetup` (tireRadius, rimRadius,
   tireWidth, wheelOffset), not from rig scale.
+- Engine gears: at most 8 entries (reverse + 7 forward). Nine entries crashed
+  three of three spawns in a shipped car mod (empty stack traces, three
+  different addresses); eight spawned clean, and every vanilla list has 6 to 8.
+  `cpforge check` flags more (`VEHICLE-GEARS`).
+- Gear `maxSpeed` is physical m/s; the speedometer shows about twice that, so
+  convert a real top speed with km/h / 3.6 / 2 (docs-tier fact
+  `vehicle.gear_maxspeed`, not measured in game; vanilla top gears run 29-45).
 - The manufacturer logo is looked up as `UIIcon.<enumName>`; `productionYear` is
   a plain string.
 - Without a CrystalCoat setup, set `hasVisualCustomization: False` and ship
@@ -256,6 +272,39 @@ end
 - The applied wheel sizes: `TweakDB:GetRecord(v:GetRecordID()):VehWheelDimensionsSetup()`,
   then `FrontPreset()` / `BackPreset()` and `WheelOffset()`, `TireRadius()`,
   `TireWidth()`.
+- Slot transforms do not show door, hood or trunk motion: `hood_a`/`trunk_a`
+  slots stay fixed while the parts move, and there are no door slots to read.
+  Measure those before/after on the part components themselves (next).
+
+### Proving animation and loading without the owner (scratch CET probe)
+
+Runtime evidence does not have to wait for a human session. A scratch CET mod
+(never shipped) can do the whole pass: load the last checkpoint from the menu
+(`GetSingleton('inkMenuScenario'):GetSystemRequestsHandler():LoadLastCheckpoint(false)`;
+loading takes 60-160 s), spawn the car with a Codeware `DynamicEntitySpec`
+(`persistState`/`persistSpawn` false, so nothing persists), queue the door-open
+action per part slot (`seat_front_left`, ... `hood`, `trunk`) and open all
+windows, then read each part component's `GetLocalToWorld()` before and after.
+The component matrices move where the slots do not: in one shipped-car probe
+the focused run measured doors 67.2 degrees, hood 47.6, trunk 57.4 and windows
+0.32 m, body 0 - the unfocused run read 0.0 on every part with the door state
+already Open. Which is the first rule below.
+
+### Probe discipline: gate on simulation time
+
+- Wait until `TimeSystem:GetSimTime()` advances for 3 s before measuring, and
+  fail loudly otherwise. `IsPausedState` alone is not a gate: a blurred still
+  frame with perma-dilation can hold sim time constant and every animation
+  reads 0 degrees, which looks exactly like a broken animset. Records, names,
+  depot, spawn, wheel slots, mount and engine state still measure fine while
+  the sim is frozen; only motion lies.
+- The game must be the foreground window or animations do not advance (the
+  door state flips to Open, the angles stay 0). Never send an Alt tap to a
+  game window that is already foreground: in one run it stopped the simulation.
+- Keep a no-mod control launch (the same probe with the mod disabled): when
+  both freeze the same way, it is the install, not the mod, in one run.
+- Check a script still compiles before disabling it for a run; one disabled
+  for the probe runs had been repaired, and the game started untouched.
 
 ## 12. Pitfalls (symptom -> cause -> fix)
 
@@ -272,6 +321,9 @@ end
 | Wheels too close together (or too far apart) in game, body fine | base car's `.anims` still names the base car's rig | own `.anims` copy with `rig` = your deformation rig, unique `animations.hash` (`cpforge res check` names it) |
 | Fuel-port ring pokes through the body | vanilla `fuelport_standard` component kept beside a modelled fuel door | remove that component |
 | CET probe errors "requires 1 parameter(s)" | `out` parameter passed in | take it as the second return value |
+| Probe reads 0 degrees on every part | simulation frozen, or game not the foreground window | gate on `GetSimTime` advancing for 3 s; focus the game window (section 11) |
+| Vehicle spawn crashes with an empty stack trace | engine gear list over 8 entries | at most reverse + 7 forward (`VEHICLE-GEARS`) |
+| Blender 5 will not import a `.dae` source | no Collada importer in Blender 5.x | small ElementTree + numpy DAE reader (section 5) |
 
 ## 13. Forge commands for vehicle work
 
@@ -283,12 +335,15 @@ end
   or WolvenKit JSON), and every referenced resource looked up in the project's
   `source/archive` and the game's archives. On an `.ent` it reads the project's
   own `.anims` and checks that each animset embeds the `deformation_rig`
-  component's rig and is listed in `resolvedDependencies`.
+  component's rig and is listed in `resolvedDependencies`. Many files: pass a
+  folder or a `.txt` list file (one path per line) - a long path list hits the
+  Windows command-line limit through the `.cmd` launcher.
 - `cpforge res inspect <files>`: the same plus components, meshes, lights,
   slots and proxy per appearance.
 - `cpforge res roundtrip <files>`: CR2W -> JSON -> CR2W must give the same bytes
   (or JSON -> CR2W -> JSON the same data).
 - `cpforge check`: `TWEAK-RESOURCE` for resource paths in tweaks that exist
   nowhere, `VEHICLE-NOT-LISTED` for a player car missing from
-  `Vehicle.vehicle_list`.
+  `Vehicle.vehicle_list`, `VEHICLE-GEARS` for an engine gear list over 8
+  entries.
 - `cpforge build` packs the archive; `cpforge package` makes the release zip.

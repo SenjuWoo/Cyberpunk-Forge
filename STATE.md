@@ -1,6 +1,6 @@
 # STATE
 
-Version: **0.8.0** (2026-12-03)
+Version: **0.8.1** (2026-12-05)
 Last known good release: 0.8.0 (v0.8.0, 7ea7dd1); rollback: v0.7.2 (5184467)
 
 NEXT ACTION: none open. Pick from "Next (after 0.8.0)" in PLAN.md, or the open
@@ -23,6 +23,26 @@ Audioware, REDmod. Facts come from the installed game.
 - Log: `%LOCALAPPDATA%\CyberpunkForge\logs\cpforge.log` (one JSON line per
   run with exit code, seconds and error text; 1 MB cap, `.1` kept).
 - Plan and evidence per task: `PLAN.md`. Decisions: `DECISIONS.md`.
+
+## Done (0.8.1) - nine inbox lessons folded in
+
+All nine open lessons from the 2026-12-04 inbox were reproduced or verified
+against this checkout and the installed game 2.5, then folded in (details per
+lesson in PLAN.md):
+
+- `nexus` joins wrapped CHANGELOG bullets instead of dropping continuation
+  lines; `res check` no longer flags WolvenKit's empty handle (`-1`, verified
+  on the vanilla `woman_base.rig`) and accepts a folder or `.txt` list file
+  (the many-files failure was the `.cmd` launcher's command-line limit,
+  reproduced: 60 files / 10,889 chars -> "The command line is too long").
+- `check` flags engine gear lists over 8 entries (`VEHICLE-GEARS`; vanilla
+  lists counted on 2.5: 28 non-empty lists of 6-8, top-gear `maxSpeed` 29-45)
+  and names `@if(ModuleExists(...))` guards its compile does not cover.
+- Knowledge: CET vehicle probe by component transforms gated on simulation
+  time (`vehicles.md` section 11, API names verified in the 2.5 index);
+  Blender 5.x has no working Collada importer (verified on 5.3.0:
+  `bpy.ops.wm.collada_import` fails); gear `maxSpeed` is physical m/s
+  (docs-tier fact). Tracked `knowledge/lessons.md` kept in step.
 
 ## Done (0.8.0) - upgrade audit
 

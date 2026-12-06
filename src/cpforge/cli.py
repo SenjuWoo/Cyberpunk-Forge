@@ -191,6 +191,9 @@ def cmd_tweak(args):
 
 def cmd_res(args):
     from . import resource as R
+    files = R.expand_inputs(args.files)
+    if not files:
+        raise ForgeError("no resource files", "pass files, a folder of resources, or a .txt list file (one path per line)")
     results = []
     game_map = None
     if args.action != "roundtrip" and not args.no_game:
@@ -202,7 +205,7 @@ def cmd_res(args):
         # No game: reported per file as references.unresolved = null.
         game_map = R.game_hashes(game_root) if game_root else None
     trees: dict[str, dict] = {}
-    for f in args.files:
+    for f in files:
         p = Path(f)
         if args.action == "roundtrip":
             try:
@@ -449,7 +452,7 @@ def _build(only: str | None) -> argparse.ArgumentParser:
     s = add("res", cmd_res, "game resources via WolvenKit JSON: check, inspect (.mesh/.app/.ent), byte round trip")
     s.add_argument("action", choices=["check", "inspect", "roundtrip"],
                    help="check: structural rules | inspect: rules + summary (components, lights, slots) | roundtrip")
-    s.add_argument("files", nargs="+", help="CR2W resource files or their WolvenKit .json")
+    s.add_argument("files", nargs="+", help="CR2W resource files or their WolvenKit .json; a folder or a .txt list file (one path per line) for many files")
     s.add_argument("--root", help="archive source root for resolving references (default: the <project>/source/archive the file is in)")
     s.add_argument("--no-game", action="store_true", help="skip looking references up in the game's archives")
     s = add("hash", cmd_hash, "FNV-1a 64 resource-path hash, or TweakDBID with --tweakdb")

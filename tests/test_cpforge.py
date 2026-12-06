@@ -601,6 +601,36 @@ class ResourceTests(Base):
         self.assertEqual(res["x.mesh"]["errors"][0]["code"], "RES-READ")  # CR2W needs WolvenKit, named failure
         self.assertEqual(res["junk.json"]["errors"][0]["code"], "RES-READ")
 
+    def test_res_null_handle_is_not_dangling(self):
+        # WolvenKit writes an empty handle as HandleRefId -1; vanilla rigs carry it
+        # (woman_base.rig ikSetups on 2.5) and must not read as dangling.
+        from cpforge import resource as R
+        doc = {"Header": {}, "Data": {"RootChunk": {"$type": "animRig",
+               "ikSetups": [{"HandleRefId": "-1"}], "x": {"HandleId": "5", "Data": {"$type": "Foo"}}}}}
+        self.assertTrue(R.check(doc)["ok"], R.check(doc)["errors"])
+        doc["Data"]["RootChunk"]["ikSetups"].append({"HandleRefId": "77"})
+        self.assertIn("RES-HANDLE-DANGLING", {e["code"] for e in R.check(doc)["errors"]})
+
+    def test_res_cli_accepts_folder_and_list_file(self):
+        # 140 paths on one command line hits the Windows limit through the .cmd
+        # launcher; a folder or a list file is one argument instead.
+        from cpforge import resource as R
+        folder = self.tmp / "meshes"
+        folder.mkdir()
+        for name in ("b.mesh.json", "a.mesh.json"):
+            (folder / name).write_text(json.dumps(synthetic_mesh()), encoding="utf-8")
+        (folder / "notes.txt").write_text("not a resource", encoding="utf-8")
+        lst = self.tmp / "list.txt"
+        lst.write_text("# comment\n" + str(folder / "a.mesh.json") + "\n\n" + str(folder / "b.mesh.json") + "\n", encoding="utf-8")
+        rel_lst = self.tmp / "relative.txt"
+        rel_lst.write_text("meshes/a.mesh.json\nmeshes/b.mesh.json\n", encoding="utf-8")
+        for args in (("res", "check", str(folder)), ("res", "check", str(lst))):
+            code, d = run_cli(*args, "--no-game")
+            self.assertEqual(code, 0, d)
+            self.assertEqual(sorted(Path(x["file"]).name for x in d["results"]), ["a.mesh.json", "b.mesh.json"])
+        self.assertEqual([p.name for p in R.expand_inputs([str(folder)])], ["a.mesh.json", "b.mesh.json"])
+        self.assertEqual([p.name for p in R.expand_inputs([str(rel_lst)])], ["a.mesh.json", "b.mesh.json"])
+
 
 class ApiDiffTests(Base):
     def store_as(self, name):
@@ -722,6 +752,55 @@ class ProjectTests(Base):
         y.write_text(body + "Vehicle.vehicle_list.list:\n  - !append Vehicle.v_test\n", encoding="utf-8")
         self.assertNotIn("VEHICLE-NOT-LISTED", {w["code"] for w in check.check_project(out)["warnings"]})
 
+    def test_engine_gear_list_over_eight_is_an_error(self):
+        # 9 gear entries crashed 3 of 3 spawns in a shipped car mod; 8 spawned clean.
+        # Vanilla lists have 6 to 8 (reverse + up to 7 forward).
+        out, _ = self.new(["tweakxl"])
+        y = out / "game/r6/tweaks/TestMod/TestMod.yaml"
+
+        def gears(n):
+            return "".join(f"      - {{minSpeed: 0, maxSpeed: {i}}}\n" for i in range(n))
+
+        y.write_text("Vehicle.v_test:\n  $base: Vehicle.v_standard2_archer_hella_player\n"
+                     "  engineData:\n    gears:\n" + gears(9), encoding="utf-8")
+        r = check.check_project(out)
+        errs = [e for e in r["errors"] if e["code"] == "VEHICLE-GEARS"]
+        self.assertEqual(len(errs), 1, r["errors"])
+        self.assertIn("9 entries", errs[0]["message"])
+        self.assertIn("vehicle gear lists", r["checked"])
+        y.write_text("Vehicle.v_test.inline5.gears:\n" + "".join(f"  - {{maxSpeed: {i}}}\n" for i in range(8)), encoding="utf-8")
+        self.assertEqual([e for e in check.check_project(out)["errors"] if e["code"] == "VEHICLE-GEARS"], [])
+        # The .tweak source form, vanilla shape with a trailing comma after the last gear.
+        y.write_text("Vehicle.v_test:\n  $base: Vehicle.v_standard2_archer_hella_player\n", encoding="utf-8")
+        entries = "".join("\t\t{\n\t\t\tminSpeed = 0.f;\n\t\t\tmaxSpeed = 9.f;\n\t\t},\n" for _ in range(9))
+        (out / "game/r6/tweaks/TestMod/Engine.tweak").write_text(
+            "package Vehicle\nusing RTDB\n\nVehicleEngineData_Test : VehicleEngineData\n{\n"
+            "\tfk< VehicleGear >[] gears =\n\t[\n" + entries + "\t];\n}\n", encoding="utf-8")
+        r = check.check_project(out)
+        errs = [e for e in r["errors"] if e["code"] == "VEHICLE-GEARS"]
+        self.assertEqual(len(errs), 1, r["errors"])
+        self.assertIn("9 entries", errs[0]["message"])
+        self.assertIn("line", errs[0])
+
+    def test_moduleexists_guard_names_the_compile_gap(self):
+        # Code under @if(ModuleExists(...)) is not compiled against that module by a
+        # script_dependencies compile, so the gap must say so instead of looking covered.
+        out, _ = self.new(["redscript"])
+        reds = out / "game/r6/scripts/TestMod/TestMod.reds"
+        reds.write_text(reds.read_text(encoding="utf-8")
+                        + '\n@if(ModuleExists("SomeOptional.API"))\npublic class OptionalBridge extends IScriptable {}\n',
+                        encoding="utf-8")
+        r = check.check_project(out)
+        gaps = [g for g in r["gaps"] if g["check"] == "redscript compile against optional modules"]
+        self.assertEqual(len(gaps), 1, r["gaps"])
+        self.assertIn("SomeOptional.API", gaps[0]["why"])
+        manifest = out / "cpforge.json"
+        m = json.loads(manifest.read_text(encoding="utf-8"))
+        m["script_dependencies"] = ["SomeOptional"]
+        manifest.write_text(json.dumps(m), encoding="utf-8")
+        r = check.check_project(out)
+        self.assertEqual([g for g in r["gaps"] if g["check"] == "redscript compile against optional modules"], [])
+
     def test_check_catches_secret_and_version_mirror(self):
         out, _ = self.new(["redmod", "redscript"])
         info = out / "game/mods/TestMod/info.json"
@@ -783,12 +862,19 @@ class ProjectTests(Base):
 
     def test_nexus_kit(self):
         out, _ = self.new(["redscript", "tweakxl"])
-        (out / "CHANGELOG.md").write_text("# Changelog\n\n## 0.1.0 - 2026-01-01\n- Adds a thing.\n", encoding="utf-8")
+        (out / "CHANGELOG.md").write_text("# Changelog\n\n## 0.1.0 - 2026-01-01\n\nFixed\n\n"
+                                          "- Adds a thing that wraps\n  onto a second physical line.\n- Stays whole.\n", encoding="utf-8")
         r = nexus.kit(out)
         desc = (Path(r["folder"]) / "description.bbcode").read_text(encoding="utf-8")
-        self.assertIn("[*]Adds a thing.", desc)
+        # A wrapped bullet joins its continuation lines; the section heading does not leak in.
+        self.assertIn("[*]Adds a thing that wraps onto a second physical line.", desc)
+        self.assertIn("[*]Stays whole.", desc)
+        self.assertNotIn("[*]Adds a thing that wraps\n", desc)
+        self.assertNotIn("Fixed", desc.split("[list]")[1].split("[/list]")[0])
         self.assertIn("TweakXL", desc)
         self.assertEqual(r["private_path_in"], [])
+        file_desc = (Path(r["folder"]) / "file-description.txt").read_text(encoding="utf-8")
+        self.assertIn("Adds a thing that wraps onto a second physical line.", file_desc)
 
     def test_deploy_and_undeploy_restore(self):
         out, _ = self.new(["redscript"])

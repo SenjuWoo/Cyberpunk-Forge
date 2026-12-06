@@ -84,6 +84,34 @@ def load(path: Path) -> dict:
         return json.loads(serialize(path, Path(td)).read_text(encoding="utf-8-sig"))
 
 
+def expand_inputs(values) -> list[Path]:
+    """Files named on the `res` command line, with folders and list files expanded.
+
+    Passing 140 file paths hits the Windows command-line limit long before
+    `res` itself does (the installed launcher is a .cmd shim: about 40 long
+    paths is enough). A folder expands to its resource files (known extensions,
+    recursive, sorted); a .txt/.lst file lists one path per line (blank lines
+    and `#` comments skipped, relative paths resolved against the list file's
+    folder). Anything else is kept as given, so a missing file still reports
+    as that file's own RES-READ result instead of failing the whole run.
+    """
+    out: list[Path] = []
+    for v in values:
+        p = Path(v)
+        if p.is_dir():
+            out += sorted((f for f in p.rglob("*") if f.is_file() and f.suffix.lower() in RESOURCE_EXTS),
+                          key=lambda f: f.as_posix().lower())
+        elif p.is_file() and p.suffix.lower() in (".txt", ".lst"):
+            for ln in p.read_text(encoding="utf-8-sig").splitlines():
+                ln = ln.strip()
+                if ln and not ln.startswith("#"):
+                    q = Path(ln)
+                    out += expand_inputs([q if q.is_absolute() or q.exists() else p.parent / q])
+        else:
+            out.append(p)
+    return out
+
+
 def roundtrip(path: Path) -> dict:
     """CR2W -> JSON -> CR2W must give the same bytes; for a .json, JSON -> CR2W -> JSON must keep the data."""
     path = Path(path)
@@ -186,7 +214,9 @@ def generic_checks(doc: dict) -> list[dict]:
             return
         if "HandleId" in o:
             ids[str(o["HandleId"])] += 1
-        if "HandleRefId" in o:
+        if "HandleRefId" in o and str(o["HandleRefId"]) != "-1":
+            # WolvenKit writes an empty handle as HandleRefId -1 (vanilla rigs carry it);
+            # a null handle is not a dangling reference.
             refs.append((str(o["HandleRefId"]), path))
         if o.get("$type") == "ResourcePath" and o.get("$storage") == "uint64" and not isinstance(o.get("$value"), str):
             paths_bad.append(path)

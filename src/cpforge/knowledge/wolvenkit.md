@@ -13,6 +13,13 @@ the repeatable parts and checks the results.
   shows which path it uses.
 - Vehicle work (mesh import onto vanilla templates, tangent sign, material
   JSON): see `cpforge knowledge vehicles`.
+- `cpforge res check` on many files: pass a folder or a `.txt` list file (one
+  path per line). A long path list hits the Windows command-line limit through
+  the `.cmd` launcher (about 40 long paths), long before the per-file WolvenKit
+  calls themselves are a problem.
+- A `HandleRefId` of `-1` is WolvenKit's empty handle, not a dangling
+  reference: vanilla rigs carry it (for example `woman_base.rig` in
+  `ikSetups`), and `cpforge res check` ignores it.
 - Releases: https://github.com/WolvenKit/WolvenKit/releases
 
 Keep extracted game files out of public repositories; ship only your own

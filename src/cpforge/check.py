@@ -177,6 +177,83 @@ def _strings(value) -> list[str]:
     return [value] if isinstance(value, str) else []
 
 
+def _yaml_gear_lists(value) -> list[int]:
+    """Lengths of every `gears` list in a parsed tweak doc (nested key or flat dotted key)."""
+    out: list[int] = []
+    if isinstance(value, dict):
+        for k, v in value.items():
+            if str(k).rsplit(".", 1)[-1] == "gears" and isinstance(v, list):
+                out.append(len(v))
+            out += _yaml_gear_lists(v)
+    elif isinstance(value, list):
+        for v in value:
+            out += _yaml_gear_lists(v)
+    return out
+
+
+def _tweak_gear_lists(text: str) -> list[tuple[int, int]]:
+    """(entry count, line) for each `gears = [...]` assignment in a .tweak source.
+
+    Entries are counted as the top-level records in the list (commas inside a
+    gear record sit one brace deeper and do not count; a trailing comma after
+    the last record is not an entry).
+    """
+    try:
+        tokens, _, _ = tweaksrc.tokenize(text)
+    except tweaksrc.TweakSyntaxError:
+        return []
+    out: list[tuple[int, int]] = []
+    i = 0
+    while i < len(tokens):
+        kind, val, _line = tokens[i]
+        if kind == "word" and val == "gears" and i + 2 < len(tokens) \
+                and tokens[i + 1][1] == "=" and tokens[i + 2][1] == "[":
+            bdepth = cdepth = separators = records = 0
+            nonempty = False
+            last = ""
+            j = i + 2
+            while j < len(tokens):
+                v = tokens[j][1]
+                if v == "[":
+                    bdepth += 1
+                elif v == "]":
+                    bdepth -= 1
+                    if bdepth == 0:
+                        break
+                elif v == "{":
+                    if bdepth == 1 and cdepth == 0:
+                        records += 1
+                    cdepth += 1
+                    nonempty = True
+                elif v == "}":
+                    cdepth -= 1
+                elif v == "," and bdepth == 1 and cdepth == 0:
+                    separators += 1
+                elif bdepth >= 1:
+                    nonempty = True
+                if v not in ("[", "]"):
+                    last = v
+                j += 1
+            # Vanilla gear lists are records and may end with a trailing comma:
+            # count records when there are any, else commas (adjusted for trailing).
+            count = records if records else (separators if last == "," else separators + 1) if nonempty else 0
+            out.append((count, tokens[i + 2][2]))
+            i = j
+        i += 1
+    return out
+
+
+_MODULE_GUARD = re.compile(r"""@if\s*\(\s*ModuleExists\(\s*["']?([\w.]+)["']?\s*\)\s*\)""")
+
+
+def _module_guards(files: list[Path]) -> list[str]:
+    """Modules named in @if(ModuleExists(...)) guards: code compiled only when that module exists."""
+    found = set()
+    for f in files:
+        found |= set(_MODULE_GUARD.findall(f.read_text(encoding="utf-8", errors="replace")))
+    return sorted(found)
+
+
 def _tweak_resources_and_vehicles(yaml_files: list[Path], tweak_files: list[Path], rep: Report, root: Path,
                                   game: Path | None):
     """Resource paths named in tweaks must exist; a new player car must be in Vehicle.vehicle_list."""
@@ -184,6 +261,15 @@ def _tweak_resources_and_vehicles(yaml_files: list[Path], tweak_files: list[Path
     refs: dict[str, tuple[str, int | None]] = {}  # path -> (file, line)
     player_cars: dict[str, str] = {}               # record -> file
     listed: set[str] = set()
+    gear_lists = 0
+
+    def gear_error(count: int, file: str, line: int | None = None):
+        # Nine gears crashed three of three spawns in a shipped car mod; eight spawned clean.
+        # Vanilla gear lists have 6 to 8 entries (reverse + up to 7 forward).
+        if count > 8:
+            rep.add("error", "VEHICLE-GEARS", f"engine gear list has {count} entries; the engine accepts at most 8 "
+                    "(reverse + 7 forward) - more corrupts memory when the vehicle spawns", file, line)
+
     for y in yaml_files:
         try:
             doc = parse_yaml(y) or {}
@@ -191,6 +277,9 @@ def _tweak_resources_and_vehicles(yaml_files: list[Path], tweak_files: list[Path
             continue
         if not isinstance(doc, dict):
             continue
+        for n in _yaml_gear_lists(doc):
+            gear_lists += 1
+            gear_error(n, rel(y, root))
         for key, val in doc.items():
             for s in _strings(val):
                 if s.lower().endswith(R.RESOURCE_EXTS) and ("\\" in s or "/" in s):
@@ -204,6 +293,9 @@ def _tweak_resources_and_vehicles(yaml_files: list[Path], tweak_files: list[Path
         p = tweaksrc.parse_file(t)
         if p["error"]:
             continue
+        for n, line in _tweak_gear_lists(t.read_text(encoding="utf-8", errors="replace")):
+            gear_lists += 1
+            gear_error(n, rel(t, root), line)
         for s, line in p["strings"]:
             if s.lower().endswith(R.RESOURCE_EXTS) and ("\\" in s or "/" in s):
                 refs.setdefault(s, (rel(t, root), line))
@@ -217,6 +309,8 @@ def _tweak_resources_and_vehicles(yaml_files: list[Path], tweak_files: list[Path
                     f"[!append {car}]`)", f)
     if player_cars:
         rep.done("vehicle records")
+    if gear_lists:
+        rep.done("vehicle gear lists")
     if not refs:
         return
     project: set[int] = set()
@@ -345,6 +439,17 @@ def check_project(root: Path, game_arg: str | None = None, compile_scripts: bool
             fnd["file"] = rel(Path(fnd["file"]), root)
             (rep.errors if fnd.pop("level") == "error" else rep.warnings).append(fnd)
         rep.done("redscript static" + (" + hook targets" if idx else ""))
+        # A compile with script_dependencies never compiles @if(ModuleExists(...)) code against
+        # the optional module it guards on, so errors hiding there pass unseen. Name that gap
+        # instead of letting the compile look complete (cpforge knowledge redscript).
+        compile_deps = {str(d).lower() for d in (m.get("script_dependencies") or [])}
+        uncovered = [g for g in _module_guards(reds) if g.split(".")[0].lower() not in compile_deps]
+        if uncovered:
+            rep.gap("redscript compile against optional modules",
+                    f"@if(ModuleExists(...)) guards {', '.join(uncovered)}, which the compile's "
+                    f"script_dependencies ({', '.join(sorted(compile_deps)) or 'none'}) do not include: that code is "
+                    "not compiled against them. Compile once more with them added, e.g. "
+                    "cpforge compile --deps <OptionalFolder>,<script_dependencies>")
         if compile_scripts:
             if not game or os.name != "nt":
                 rep.gap("redscript compile", "needs Windows and the installed game")

@@ -1,5 +1,22 @@
 # Plan
 
+## 0.8.1 (inbox lessons of 2026-12-04, folded 2026-12-05)
+
+Nine open lesson files, each reproduced or verified before folding; none
+rejected outright, two with their mechanism corrected (L3 scope, L8 cause).
+
+| ID | Task | Status | Depends on | Verify | Evidence |
+|---|---|---|---|---|---|
+| L1 | `nexus` joins wrapped CHANGELOG bullets (continuation lines were dropped) | complete | - | cmd:python tests/run_tests.py | repro: wrapped bullet kept whole after fix (was dropped before); test_nexus_kit |
+| L2 | `vehicles.md` section 11: scratch CET probe (spawn + open parts, read component `GetLocalToWorld()`; slots do not move for hood/trunk) | complete | - | cmd:cpforge api search DynamicEntitySpec/GetLocalToWorld/LoadLastCheckpoint | API names found in the 2.5 index (Codeware `DynamicEntitySpec`; vanilla `GetLocalToWorld`, `LoadLastCheckpoint`); lesson's 3-run measurements recorded as shipped-car evidence |
+| L3 | Optional `@if(ModuleExists(...))` patches: compile twice (with the optional mod added); `check` names uncovered guards as a gap | complete | - | cmd:python tests/run_tests.py | installed GenerativeTexting patch + BetterPhoneUI 1.3.0 `module BetterPhoneUI.API` verified on disk; test_moduleexists_guard_names_the_compile_gap |
+| L4 | Blender 5.x has no working Collada importer: numpy DAE reader fallback in `vehicles.md` section 5 | complete | - | cmd:blender --background collada_import probe | Blender 5.3.0: calling `bpy.ops.wm.collada_import` fails ("could not be found"); reader shape from the lesson's shipped-car evidence |
+| L5 | Probe discipline: gate on `GetSimTime` advancing 3 s, foreground window, no-mod control run (`vehicles.md` section 11) | complete | - | cmd:cpforge api search GetSimTime/IsPausedState | both APIs in the 2.5 index; frozen-sim behaviour from the lesson's 11-launch evidence |
+| L6 | `check` flags engine gear lists over 8 entries (`VEHICLE-GEARS`, YAML + `.tweak`) | complete | - | cmd:python tests/run_tests.py | repro: 9-entry YAML list flagged after fix (clean before); vanilla counted on 2.5: 28 non-empty lists of 6-8 entries; test_engine_gear_list_over_eight_is_an_error |
+| L7 | Gear `maxSpeed` is physical m/s (km/h / 3.6 / 2): facts.json `vehicle.gear_maxspeed` (docs tier) + `vehicles.md` | complete | - | cmd:cpforge facts vehicle.gear_maxspeed | vanilla top-gear maxSpeeds counted on 2.5: 29-45; conversion itself docs-tier, not measured in game |
+| L8 | `res check` accepts a folder or `.txt` list file (many-files failure was the `.cmd` launcher's command-line limit, not WolvenKit batching: calls are per-file) | complete | - | cmd:python tests/run_tests.py | repro via installed `cpforge.cmd`: 60 files / 10,889 chars -> "The command line is too long"; test_res_cli_accepts_folder_and_list_file |
+| L9 | `res check` ignores WolvenKit's empty handle (`HandleRefId -1`), which vanilla rigs carry | complete | - | cmd:cpforge res check woman_base.rig --no-game | extracted vanilla `woman_base.rig` (one `-1` in `ikSetups`): ok=false before, ok=true after; test_res_null_handle_is_not_dangling |
+
 ## 0.8.0 upgrade (audit of 2026-12-03)
 
 Ranked by cost to the user: broken or untrue, fragile, slow or wasteful, untidy.

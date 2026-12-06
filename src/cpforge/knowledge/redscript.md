@@ -19,6 +19,29 @@ game starts. Log: `r6/logs/redscript_rCURRENT.log`.
    after a redscript 1.0 upgrade: older Codeware, Torrent, ...), the result says
    your files were clean and names those mods in `blocking_mods`.
 
+## Optional patches (`@if(ModuleExists(...))`)
+
+Code under `@if(ModuleExists("OtherMod.API"))` compiles only when that module
+exists, so a compile with `script_dependencies` alone never compiles the guarded
+code against the optional mod: errors hiding inside the guard pass unseen.
+Compile twice: once as declared, and once with the optional mod's scripts added.
+
+```
+cpforge compile --deps <OptionalFolder>,<script_dependencies...>
+```
+
+`--deps` replaces the manifest set, so list the full set; `<OptionalFolder>` is
+the folder under the game's `r6/scripts`. `cpforge compile` stages the plugin
+`.reds` and the game cache in its scratch for you; driving `scc.exe` by hand
+needs `../cache/final.redscripts` next to the scripts folder and the RED4ext
+plugin script folders on its compile paths.
+
+Guard on the optional mod's public API module, looked up in its installed files
+(the `module X.API` declarations), not on its internal modules: everything
+outside the API is unresolved from your file. `cpforge check` names guards the
+compile did not cover as a gap (`redscript compile against optional modules`)
+instead of letting the compile look complete.
+
 ## Hooks
 
 | Annotation | Use | Conflict risk |

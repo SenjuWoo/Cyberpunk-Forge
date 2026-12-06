@@ -150,6 +150,9 @@
       "value": "@runtimeProperty(\"ModSettings.mod\", \"Mod name\") and ModSettings.displayName/description/category/min/max/step on public fields of a class; register with ModSettings.RegisterListenerToClass(this)",
       "detail": "category, step, min and max are used by many installed mods (observed); the README documents mod, displayName and displayValues."},
     "audioware.manifest": {"tier": "observed", "source": "installed Audioware mods",
-      "value": "r6/audioware/<Mod>/<name>.yaml: 'version: 1.0.0' then 'sfx:' mapping an event name to {file: <audio file next to the yaml>, settings: {volume: 1.0}}"}
+      "value": "r6/audioware/<Mod>/<name>.yaml: 'version: 1.0.0' then 'sfx:' mapping an event name to {file: <audio file next to the yaml>, settings: {volume: 1.0}}"},
+    "vehicle.gear_maxspeed": {"tier": "docs", "source": "https://wiki.redmodding.org/modding-guides/vehicles/changing-handling-and-speed-for-modded-vehicles",
+      "value": "VehicleGear.maxSpeed is physical m/s; the speedometer shows about twice that. Convert a real top speed with km/h / 3.6 / 2.",
+      "detail": "Not measured in game. Vanilla top-gear maxSpeeds on game 2.5 are 29-45, in the installed .tweak sources (car_engine_presets and the car files)."}
   }
 }

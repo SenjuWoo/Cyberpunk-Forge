@@ -2,7 +2,8 @@
 
 `cpforge nexus` writes `dist/nexus/<version>/`:
 
-- `description.bbcode` - name, summary, what's new (from CHANGELOG.md),
+- `description.bbcode` - name, summary, what's new (from CHANGELOG.md; wrapped
+  bullets join their continuation lines, headings such as `Fixed` are dropped),
   requirements with links (from `requires` in `cpforge.json`), install note
 - `changelog.txt` - one block per version for the Nexus changelog tab
 - `file-description.txt`, `summary.txt`

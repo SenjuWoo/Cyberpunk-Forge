@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.8.1 - 2026-12-05
+
+Fixed
+
+- `cpforge nexus` dropped the continuation lines of wrapped CHANGELOG bullets,
+  so "What's new" sentences ended mid-phrase. Wrapped bullets are now joined
+  into one bullet (section headings still stay out of the list).
+- `cpforge res check` flagged WolvenKit's empty handle (`HandleRefId -1`) as a
+  dangling reference, so unmodified vanilla rigs that carry one failed. A null
+  handle is no longer reported.
+- `cpforge res check` on many files failed with "The command line is too
+  long" (through the `.cmd` launcher, about 40 long paths is enough). It now
+  accepts a folder or a `.txt` list file (one path per line) as well as files.
+- `cpforge check` now flags an engine gear list over 8 entries
+  (`VEHICLE-GEARS`): nine entries corrupt memory on vehicle spawn, and every
+  vanilla list has 6 to 8 (reverse + up to 7 forward).
+
+Added
+
+- `cpforge check` names `@if(ModuleExists(...))` guards its compile does not
+  cover as a gap (`redscript compile against optional modules`): guarded code
+  is not compiled against the optional mod by a `script_dependencies` compile,
+  so errors inside the guard passed unseen. Compile once more with the
+  optional mod added (`cpforge compile --deps ...`).
+- Knowledge from shipped car mods: proving door/hood/trunk/window motion with
+  a scratch CET probe (component transforms, not slots) and gating probes on
+  simulation time; Blender 5.x has no Collada importer, so a `.dae`-only
+  source is read with a small numpy reader; gear `maxSpeed` is physical m/s
+  (fact `vehicle.gear_maxspeed`, docs-tier).
+
 ## 0.8.0 - 2026-12-03
 
 Fixed

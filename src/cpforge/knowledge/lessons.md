@@ -28,3 +28,19 @@ Each line was learned the hard way on game 2.5 with redscript 0.5.x.
   and never belong in your package.
 - Never ship an API key: placeholders only, and `cpforge validate` scans for
   common key formats.
+- An engine gear list over 8 entries (reverse + 7 forward) corrupts memory on
+  vehicle spawn; vanilla lists have 6 to 8. `cpforge check` flags more.
+- Gear `maxSpeed` is physical m/s and the speedometer shows about twice that:
+  convert a real top speed with km/h / 3.6 / 2.
+- Door, hood, trunk and window motion shows in the part components'
+  `GetLocalToWorld()`, not in `vehicle_slots` transforms (hood/trunk slots stay
+  fixed). Prove it with a scratch CET probe: spawn, open the parts, read the
+  components before and after.
+- Gate an in-game probe on simulation time advancing, not `IsPausedState`
+  alone: a frozen sim reads every animation as 0 degrees. Keep a no-mod
+  control run to split install problems from mod problems.
+- Blender 5.x has no working Collada importer; read a `.dae`-only source with a
+  small ElementTree + numpy reader instead of `bpy.ops.wm.collada_import`.
+- Compile an optional `@if(ModuleExists(...))` patch twice: with your declared
+  dependencies and again against the optional mod, or errors inside the guard
+  pass unseen. Guard on its public API module.
