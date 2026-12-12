@@ -1,6 +1,6 @@
 # STATE
 
-Version: **0.8.1** (2026-12-05)
+Version: **0.8.2** (2026-12-11)
 Last known good release: 0.8.1 (v0.8.1, 0276da5); rollback: v0.8.0 (7ea7dd1)
 
 NEXT ACTION: none open. Pick from "Next (after 0.8.0)" in PLAN.md, or the open
