@@ -562,7 +562,7 @@ def _usage_failure(e: UsageError, argv: list[str], p: argparse.ArgumentParser) -
 
 
 def main(argv: list[str] | None = None) -> int:
-    argv = sys.argv[1:] if argv is None else argv
+    argv = [x for x in (sys.argv[1:] if argv is None else argv) if x != "--json"]  # output is always JSON: accept the --json agents pass to every forge
     try:
         sys.stdout.reconfigure(encoding="utf-8")
     except (AttributeError, ValueError):
