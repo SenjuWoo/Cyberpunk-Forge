@@ -3,7 +3,7 @@ name: cyberpunk-forge
 description: Make, check, fix, package and publish Cyberpunk 2077 mods with Cyberpunk Forge (cpforge). Use for redscript, Cyber Engine Tweaks Lua, TweakXL, ArchiveXL, RED4ext C++ plugins, Input Loader, Mod Settings, Audioware, REDmod, WolvenKit archives, mod conflicts, broken mods after a game patch, redscript compile errors, CET errors, and Nexus releases.
 ---
 
-# Cyberpunk Forge (cpforge 0.8.2)
+# Cyberpunk Forge (cpforge 0.9.0)
 
 Use the forge as the evidence layer. Never write a class, method, record or
 resource path from memory when `cpforge` can read it from the installed game.
@@ -16,9 +16,10 @@ If `cpforge` is not on PATH, run `cpforge.cmd` from the forge folder or
 
 ## Default sequence
 
-1. `cpforge doctor` - game found, version (2.5 = file version 3.0.88.46235),
-   frameworks and their versions, tools, whether an index exists or is stale.
-2. `cpforge index` if the doctor says the index is missing (once per patch).
+1. `cpforge doctor` - game found, patch (`game.version.patch`), frameworks
+   and their versions, tools. Read `problems` and `warnings`; run each `fix`.
+2. `cpforge index` when a warning says the index is missing or stale (once per
+   patch; old patches' indexes are kept).
 3. `cpforge plan "<the request>"` - route, templates, docs, steps, what to avoid.
    Read the docs it names: `cpforge knowledge <name>`.
 4. New mod: `cpforge new "<Name>" --kind <kind> [--kind ...]`. Existing mod:
@@ -26,7 +27,9 @@ If `cpforge` is not on PATH, run `cpforge.cmd` from the forge folder or
 5. Look up before writing:
    - `cpforge api class <Class> [--filter <text>]`, `cpforge api search <text> --kind func`
    - `cpforge tweak search <words>`, `cpforge tweak show <Record>`
-   - `cpforge archive find <resource path> --vanilla`
+   - `cpforge archive find <resource path> --vanilla`; `cpforge res extract
+     <resource path> --out <folder> [--serialize]` unbundles a vanilla file
+     to copy from (WolvenKit CLI)
    - `cpforge res inspect <file.mesh|.app|.ent>` - components, lights, slots,
      materials of a game resource; `cpforge res check` before every WolvenKit
      deserialize; `cpforge res roundtrip` to prove a file survives JSON editing
@@ -68,10 +71,5 @@ Audioware for sound, REDmod only when a REDmod package is required.
 - Facts with provenance: `cpforge facts <key>`. If a fact is marked `docs` or
   `observed` and matters, verify it against the install before relying on it.
 - Never put API keys in mod files; `cpforge validate` scans for them.
-
-## Agent contract (all forges)
-
-- Every command accepts `--json` (JSON on stdout; errors are one JSON envelope on stdout, stderr stays empty, exit 2 = usage). `--version` exits 0.
-- ``cpforge.cmd <cmd>`` — `capabilities` is brief by default (full dump behind its flag); `doctor` and `plan "<task>"` exist on every forge.
-- MCP: opt-in MCP bridge `forge_mcp.py`: tools `plan` / `capabilities` / `doctor` / `run`, stdio, never auto-started.
-- Conformance: this repo's `test_agent_contract.py` runs in its suite/CI.
+- Commands and options: `cpforge capabilities` (`--full` for every option).
+  `--json` is accepted everywhere; MCP bridge `python forge_mcp.py`, opt-in.

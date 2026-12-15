@@ -108,9 +108,13 @@ cpforge nexus
 
 Every command takes `--game <folder>`, `--pick <path>` (print one part of the
 result: `cpforge doctor --pick game.version.patch`) and `--compact` (JSON
-without indentation). A mistyped command answers in JSON with the closest
-match. `cpforge capabilities` prints all 27 commands and their options,
-generated from the parser.
+without indentation; output is compact anyway when piped). A mistyped command
+answers in JSON with the closest match and the command to run next.
+`cpforge capabilities` lists all 27 commands with their required arguments
+(`--full` adds every option), generated from the parser. `cpforge doctor`
+separates `problems` (the forge is broken) from `warnings` (what this PC
+lacks: no index for this game build, a drifted installed skill), each with
+its fix.
 
 | Need | Command |
 |---|---|
@@ -122,6 +126,7 @@ generated from the parser.
 | Classes, functions, fields, enums | `cpforge api search OnAction` · `api class PlayerPuppet --filter Attached` · `api enum <Name>` |
 | What a patch changed, which of your hooks it breaks | `cpforge api versions` · `api diff 2.31 2.5 --project .` |
 | TweakDB records | `cpforge tweak search lexington` · `tweak show Items.Preset_Lexington_Default` · `tweak exists A,B` |
+| A vanilla file to copy from (WolvenKit CLI) | `cpforge res extract base\characters\base_entities\woman_base\woman_base.rig --out ref --serialize` |
 | Meshes, appearances, entities (WolvenKit JSON) | `cpforge res check\|inspect\|roundtrip <files>` |
 | Archive index, or which archive holds a resource | `cpforge archive info <file.archive>` · `archive find <resource path> --vanilla` |
 | Resource-path and TweakDB hashes | `cpforge hash <path>` · `hash --tweakdb <Record>` |

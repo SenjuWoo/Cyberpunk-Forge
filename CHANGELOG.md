@@ -1,5 +1,42 @@
 # Changelog
 
+## 0.9.0 - 2026-12-15
+
+Fixed
+
+- The game's 2.51 update (exe 3.0.88.65183) showed `patch: null`. The build is
+  in the version table now, and a build the table does not know is labelled
+  from the exe's own ProductVersion (`game.version.patch_source`: `table` or
+  `exe`).
+- `cpforge doctor` said `ok` with no hint while the API index for the
+  installed build was missing, so `api` lookups then failed. Doctor now has a
+  `warnings` list (each with its `fix`) for a missing or stale index, an
+  unlabelled build, missing core frameworks, no game found, installed skill
+  copies that differ from the checkout (compared by content hash) and
+  configured paths (`CP2077_ROOT`, `WOLVENKIT_CLI`, ...) that are gone.
+  `problems` and the exit code still mean the forge itself is broken.
+- `cpforge capabilities` printed 26 KB although the agent docs called it
+  brief. It now lists each command with its required arguments (3 KB);
+  `--full` adds every option, without repeating the global ones.
+- The companion manifest's doctor entry (`python -m cpforge doctor`) failed
+  outside the venv; it names the `cpforge` launcher now, and it reports the
+  MCP bridge.
+
+Added
+
+- `cpforge res extract <resource path> [--out <folder>] [--archive <file>]
+  [--serialize]`: unbundles one file from the game's own archives with the
+  WolvenKit CLI (`unbundle --hash`), optionally with its WolvenKit JSON.
+- Output is compact JSON when piped (indented at a terminal). A usage error
+  carries `next`, the command to run next. `cpforge doctor --full` adds
+  framework links, tool roles and every inventory row; the default report
+  stays a few KB.
+- `CLAUDE.md` points at `AGENTS.md`, the one home of the agent contract; the
+  skill no longer repeats it. `QUALITY.md` records the scored state.
+- The gate checks that every file the docs name is in the release zip and runs
+  `Install.ps1 -DryRun` under Windows PowerShell 5.1. `Install.ps1` builds the
+  venv from the base interpreter.
+
 ## 0.8.2 - 2026-12-11
 
 AI-first contract: --json accepted on every command, capabilities and plan on every forge, an opt-in stdio MCP bridge (python forge_mcp.py: plan, capabilities, doctor, run), and an agent-contract test in the suite.
