@@ -262,6 +262,42 @@ def file_version(path: Path) -> str | None:
         return None
 
 
+def product_version(path: Path) -> str | None:
+    """The ProductVersion string of the PE version resource (Windows only), e.g. '2.51' for the game exe.
+
+    The first language/code page pair the file lists is used; None when the file has no such string.
+    """
+    if os.name != "nt" or not path.is_file():
+        return None
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        ver = ctypes.WinDLL("version", use_last_error=True)
+        size = ver.GetFileVersionInfoSizeW(str(path), None)
+        if not size:
+            return None
+        buf = ctypes.create_string_buffer(size)
+        if not ver.GetFileVersionInfoW(str(path), 0, size, buf):
+            return None
+        ptr = ctypes.c_void_p()
+        length = wintypes.UINT()
+        pairs = []
+        if ver.VerQueryValueW(buf, "\\VarFileInfo\\Translation", ctypes.byref(ptr), ctypes.byref(length)) and length.value >= 4:
+            words = ctypes.cast(ptr, ctypes.POINTER(wintypes.WORD))
+            pairs = [(words[i], words[i + 1]) for i in range(0, length.value // 2 - 1, 2)]
+        pairs += [(0x0409, 0x04B0), (0x0409, 0x04E4)]  # US English, Unicode / Windows-1252
+        for lang, cp in pairs:
+            key = f"\\StringFileInfo\\{lang:04x}{cp:04x}\\ProductVersion"
+            if ver.VerQueryValueW(buf, key, ctypes.byref(ptr), ctypes.byref(length)) and length.value:
+                text = ctypes.wstring_at(ptr.value, length.value).rstrip("\x00").strip()
+                if text:
+                    return text
+        return None
+    except (OSError, AttributeError, ValueError):
+        return None
+
+
 def rel(path: Path, root: Path) -> str:
     try:
         return path.relative_to(root).as_posix()

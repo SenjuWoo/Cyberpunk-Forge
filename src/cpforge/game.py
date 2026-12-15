@@ -8,7 +8,7 @@ import re
 import shutil
 from pathlib import Path
 
-from .util import KNOWLEDGE_DIR, ForgeError, file_version, load_json
+from .util import KNOWLEDGE_DIR, ForgeError, file_version, load_json, product_version
 
 EXE = Path("bin/x64/Cyberpunk2077.exe")
 STEAM_APP = "Cyberpunk 2077"
@@ -138,15 +138,27 @@ def require_game(explicit: str | None) -> Path:
 
 
 def game_version(root: Path) -> dict:
+    """File version and patch label of the installed exe.
+
+    The patch comes from the forge's table first; a build the table does not know
+    yet is labelled from the exe's own ProductVersion string ('2.51').
+    """
     facts = _registry("facts.json")["facts"]
     fv = file_version(root / EXE)
     patch = facts["game.versions"]["value"].get(fv or "", None)
+    source = "table" if patch else None
+    if not patch and fv:
+        pv = product_version(root / EXE)
+        if pv and re.fullmatch(r"\d+(\.\d+)*", pv):
+            patch, source = pv, "exe"
     return {
         "exe_file_version": fv,
         "patch": patch,
+        "patch_source": source,
         "phantom_liberty": (root / "archive/pc/ep1").is_dir(),
         "note": None if patch else ("version not readable on this OS" if fv is None
-                                    else "file version not in the forge's table; update knowledge/facts.json"),
+                                    else "build not in the forge's table and the exe names no product version; "
+                                         "update knowledge/facts.json"),
     }
 
 
