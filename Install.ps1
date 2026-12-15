@@ -115,11 +115,22 @@ function Get-ForgeAgentName {
   return (Split-Path $SkillsDir -Parent | Split-Path -Leaf)
 }
 
+function Get-ForgeBasePython {
+  # The venv is built from the base interpreter, never from another tool's venv that happens to be first on PATH.
+  # Outer double, inner single quotes: Windows PowerShell 5.1 strips inner double quotes from native arguments.
+  param([string]$Python)
+  $base = (& $Python -c "import sys; print(getattr(sys, '_base_executable', sys.executable))" | Select-Object -First 1)
+  if ($LASTEXITCODE -ne 0 -or -not $base -or -not (Test-Path -LiteralPath $base)) { return $Python }
+  return $base
+}
+
 Write-Host '== Cyberpunk Forge install =='
 Write-Host "root: $root"
 if ($DryRun) {
   Write-Host 'Dry run: nothing will be changed.'
-  Write-Host "  venv:     $root\.venv (pip install -e this folder)"
+  $dryPy = Get-Command python -ErrorAction SilentlyContinue
+  $from = if ($dryPy) { Get-ForgeBasePython -Python $dryPy.Source } else { 'no python on PATH' }
+  Write-Host "  venv:     $root\.venv (pip install -e this folder; built from $from)"
   Write-Host "  launcher: $launcher -> $rootCmd (bin folder added to the user PATH)"
   if ($NoAgentIntegration) { Write-Host '  agent skill: skipped (-NoAgentIntegration)' }
   else {
@@ -145,7 +156,7 @@ Assert-ForgeAppDataWritable -HomeDir $home_ -Check { Test-ForgeAppData -Python $
 $venv = Join-Path $root '.venv'
 $vpy = Join-Path $venv 'Scripts\python.exe'
 if (-not (Test-Path $vpy)) {
-  & $py.Source -m venv $venv
+  & (Get-ForgeBasePython -Python $py.Source) -m venv $venv
   if ($LASTEXITCODE -ne 0) { throw "venv creation failed ($LASTEXITCODE)" }
 }
 & $vpy -m pip install --disable-pip-version-check --quiet -e $root

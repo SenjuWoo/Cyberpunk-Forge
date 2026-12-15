@@ -3,7 +3,9 @@
 One run of every check this checkout has, ending in one JSON document with a
 `failures` list of {check, file, cause}. Exit 0 when the list is empty, 1
 otherwise. CI runs the full gate; --quick (suite, command line, templates,
-cold start) is the loop to iterate against.
+cold start) is the loop to iterate against. The full gate adds the source
+archive (deterministic, documented files inside, line endings), the
+installer's dry run under Windows PowerShell 5.1, and the installed game.
 
 Steps that need something this machine lacks (the installed game, Git, a Lua
 interpreter) are listed under `skipped` with the reason, never silently passed.
@@ -201,12 +203,41 @@ def source_archive(g: Gate):
         g.numbers["source_zip_bytes"] = (Path(td) / "a.zip").stat().st_size
         if digests[0] != digests[1]:
             g.fail("source archive", ".gitattributes", "git archive of HEAD gave different bytes twice")
+        # Everything AGENTS.md, README and the skill name must be inside the asset.
+        import zipfile
+        sys.path.insert(0, str(ROOT / "tests"))
+        from test_fleet import documented_files
+        with zipfile.ZipFile(Path(td) / "a.zip") as z:
+            shipped = {n[len("Cyberpunk-Forge/"):] for n in z.namelist()}
+        for name in sorted(documented_files()):
+            if name not in shipped and not any(s.startswith(name.rstrip("/") + "/") for s in shipped):
+                g.fail("source archive", name, "named in the docs but not in git archive of HEAD (commit it)")
     r = subprocess.run(["git", "ls-files", "--eol"], cwd=str(ROOT), capture_output=True, text=True)
     for ln in r.stdout.splitlines():
         info, _, path = ln.partition("\t")
         crlf = path.lower().endswith((".bat", ".cmd", ".ps1"))
         if "w/mixed" in info or (crlf and "w/lf" in info) or (not crlf and "w/crlf" in info):
             g.fail("source archive", path, f"line endings: {' '.join(info.split())} (scripts for cmd/PowerShell CRLF, the rest LF)")
+    return None
+
+
+def installer_dry_run(g: Gate):
+    """The documented installer under Windows PowerShell 5.1 (what START-HERE.bat runs), -DryRun.
+
+    PSModulePath is cleared for the child, as a 5.1 started from PowerShell 7 would
+    otherwise inherit 7's module path.
+    """
+    exe = shutil.which("powershell.exe") if os.name == "nt" else None
+    if not exe:
+        return "no Windows PowerShell 5.1 on this machine"
+    e = {k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"}
+    r = subprocess.run([exe, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(ROOT / "Install.ps1"), "-DryRun"],
+                       cwd=str(ROOT), env=e, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                       timeout=180, stdin=subprocess.DEVNULL)
+    out = r.stdout + r.stderr
+    if r.returncode != 0 or "Dry run" not in out or "built from" not in out or r.stderr.strip():
+        lines = [ln for ln in out.splitlines() if ln.strip()]
+        g.fail("installer dry run", "Install.ps1", f"exit {r.returncode}: " + " | ".join(lines[:3] + ["..."] + lines[-6:]))
     return None
 
 
@@ -253,10 +284,11 @@ def main(argv: list[str]) -> int:
     g.step("templates", lambda: templates(g))
     g.step("cold start", lambda: cold_start(g))
     if quick:
-        for name in ("source archive", "real game"):
+        for name in ("source archive", "installer dry run", "real game"):
             g.skipped.append({"step": name, "why": "--quick"})
     else:
         g.step("source archive", lambda: source_archive(g))
+        g.step("installer dry run", lambda: installer_dry_run(g))
         g.step("real game", lambda: real_game(g))
     out = {"ok": not g.failures, "quick": quick, "seconds": round(time.time() - t, 1), "steps": g.steps,
            "failures": g.failures, "skipped": g.skipped, "numbers": g.numbers}

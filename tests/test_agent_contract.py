@@ -39,8 +39,18 @@ class AgentContract(unittest.TestCase):
             json.loads(r.stdout[r.stdout.index("{") if "{" in r.stdout else 0:] or "null")
 
     def test_unknown_command_fails_with_usage(self):
-        r = cli("no-such-command-xyz")
-        self.assertNotEqual(r.returncode, 0)
+        r = cli("no-such-command-xyz", "--json")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertEqual(r.stderr, "")
+        doc = json.loads(r.stdout)
+        for k in ("error", "fix", "next"):
+            self.assertTrue(doc.get(k), k)
+
+    def test_capabilities_is_brief_by_default(self):
+        r = cli("capabilities", "--json")
+        self.assertLess(len(r.stdout.encode("utf-8")), 6000)
+        full = json.loads(cli("capabilities", "--full", "--json").stdout)
+        self.assertTrue(any(c.get("args") for c in full["commands"]))
 
     @unittest.skipUnless(BRIDGE.is_file(), "this forge ships its own MCP server")
     def test_mcp_bridge_stdio_handshake(self):
