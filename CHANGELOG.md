@@ -8,6 +8,9 @@ Fixed
   in the version table now, and a build the table does not know is labelled
   from the exe's own ProductVersion (`game.version.patch_source`: `table` or
   `exe`).
+- `cpforge new` wrote `game_patch: 2.5` into every manifest (and the Nexus
+  kit's "Built for" line). It records the installed game's patch now, 2.51
+  when no game is found.
 - `cpforge doctor` said `ok` with no hint while the API index for the
   installed build was missing, so `api` lookups then failed. Doctor now has a
   `warnings` list (each with its `fix`) for a missing or stale index, an

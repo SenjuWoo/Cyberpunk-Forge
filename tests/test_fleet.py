@@ -126,6 +126,17 @@ class DoctorTests(unittest.TestCase):
         with mock.patch.object(game, "file_version", lambda p: "3.0.88.65183"):
             self.assertEqual(game.game_version(self.game)["patch"], "2.51")
 
+    def test_new_project_records_the_installed_patch(self):
+        from cpforge import project
+        with mock.patch.object(game, "file_version", lambda p: "3.0.99.1"), \
+                mock.patch.object(game, "product_version", lambda p: "2.6"):
+            project.new_project("Patch Mod", ["redscript"], self.tmp / "a")
+        self.assertEqual(json.loads((self.tmp / "a/cpforge.json").read_text(encoding="utf-8"))["game_patch"], "2.6")
+        with mock.patch.dict(os.environ, {"CP2077_ROOT": ""}), mock.patch.object(game, "candidates", lambda: []):
+            project.new_project("Patch Mod", ["redscript"], self.tmp / "b")
+        self.assertEqual(json.loads((self.tmp / "b/cpforge.json").read_text(encoding="utf-8"))["game_patch"],
+                         project.DEFAULT_PATCH)
+
     def test_skill_copies_are_compared_by_content(self):
         src = ROOT / "skills" / doctor.SKILL
         claude, agents, absent = self.user / ".claude/skills", self.user / ".agents/skills", self.user / ".x/skills"

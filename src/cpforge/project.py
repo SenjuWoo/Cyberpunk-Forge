@@ -25,6 +25,19 @@ TEXT_SUFFIXES = {".reds", ".lua", ".yaml", ".yml", ".xl", ".xml", ".json", ".md"
                  ".cmake", ".gitignore", ".tweak", ".csv", ".ini", ".bat", ".ps1"}
 
 
+DEFAULT_PATCH = "2.51"  # newest patch the forge was checked against; used when no game is found
+
+
+def _installed_patch() -> str:
+    """The installed game's patch label for a new manifest (the Nexus kit prints it), else DEFAULT_PATCH."""
+    try:
+        from .game import find_game, game_version
+        root = find_game(None)[0]
+        return (game_version(root).get("patch") if root else None) or DEFAULT_PATCH
+    except (ForgeError, OSError, KeyError, ValueError):
+        return DEFAULT_PATCH
+
+
 def make_id(name: str) -> str:
     parts = re.findall(r"[A-Za-z0-9]+", name)
     ident = "".join(p[:1].upper() + p[1:] for p in parts)
@@ -138,7 +151,7 @@ def new_project(name: str, kinds: list[str], out_dir: Path, author: str = "", de
             v for v in version_files if (v["path"], v["pattern"]) not in have_vf)
     else:
         manifest = {"schema": 1, "name": name, "id": ident, "version": "0.1.0", "author": values["AUTHOR"],
-                    "description": values["DESCRIPTION"], "kinds": kinds, "game_patch": "2.5",
+                    "description": values["DESCRIPTION"], "kinds": kinds, "game_patch": _installed_patch(),
                     "requires": list(requires.values()), "script_dependencies": [],
                     "version_files": version_files, "nexus": {"mod_id": None, "summary": ""},
                     "created_with": f"cpforge {__version__}"}
