@@ -1,13 +1,16 @@
 # STATE
 
-Version: **0.9.0** (2026-12-15, committed locally, not yet pushed or tagged)
-Last known good release: 0.8.2 (tag v0.8.2 at e855d8d; CI run 48940514841
-green on that commit; the tag was first pushed on 5ef903e and re-pointed, so
-the Release workflow ran twice). Rollback: v0.8.1 (0276da5).
+Version: **0.9.0** (2026-12-15, released)
+Last known good release: 0.9.0 (tag v0.9.0 at 7799af5; CI run 49635713727
+and CodeQL run 49635711989 green on that commit; open Dependabot, code
+scanning and secret scanning alerts 0; Release run 49636358555 published
+`Cyberpunk-Forge-0.9.0-source.zip` SHA-256 `c2b5eb9c9078d1b3e74584e305fb56bb8f40598ea84b32b91d1e1ffc4bcce2c3`,
+identical to a local `TZ=UTC git archive`; manifest 110 files verified
+against the zip). Installed with `Install.ps1` under Windows PowerShell 5.1:
+exit 0; `cpforge doctor` ok, problems [], warnings [], both installed skill
+copies `ok`, launcher `ok`. Rollback: v0.8.2 (e855d8d).
 
-NEXT ACTION: release 0.9.0 by `AGENTS.md` "Release" (push, CI and CodeQL green
-on the SHA, tag, asset digest, `Install.ps1`, `cpforge doctor` with both
-installed skill copies `ok`).
+NEXT ACTION: pick an open row in `PLAN.md`.
 
 ## Goal
 
