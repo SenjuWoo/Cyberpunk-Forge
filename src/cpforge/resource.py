@@ -140,6 +140,54 @@ def roundtrip(path: Path) -> dict:
                 "rebuilt_size": len(b), "first_differing_byte": diff}
 
 
+def vanilla_archives(game_root: Path) -> list[Path]:
+    """The game's own archives (base game, then Phantom Liberty), in a fixed order."""
+    return sorted((game_root / "archive/pc/content").glob("*.archive")) + sorted((game_root / "archive/pc/ep1").glob("*.archive"))
+
+
+def extract(resource_path: str, game_root: Path, out_dir: Path, archive: Path | None = None,
+            to_json: bool = False, timeout: int = 600) -> dict:
+    """Unbundle one resource from a game archive with the WolvenKit CLI (`unbundle --hash`).
+
+    The archive is the first vanilla one holding the path unless one is named. The
+    file lands at <out>/<resource path>, the layout WolvenKit projects use.
+    """
+    from .archive import find_resource
+    import time
+    t = time.time()
+    rel = resource_path.replace("/", "\\").strip("\\")
+    if archive is None:
+        hits = [Path(h) for h in find_resource(rel, vanilla_archives(game_root))]
+        if not hits:
+            raise ForgeError(f"no vanilla archive holds {rel}",
+                             f"check the path (cpforge archive find \"{rel}\" --vanilla also searches installed mods), "
+                             "or name the archive with --archive")
+        archive = hits[0]
+    else:
+        archive = Path(archive)
+        if not archive.is_file():
+            raise ForgeError(f"no such archive: {archive}", "pass an .archive file (cpforge archive find <path> --vanilla)")
+        hits = [archive] if find_resource(rel, [archive]) else []
+        if not hits:
+            raise ForgeError(f"{archive.name} does not hold {rel}", f"cpforge archive find \"{rel}\" --vanilla")
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    res = _wk(["unbundle", str(archive), "-o", str(out_dir), "--hash", str(resource_hash(rel))], timeout)
+    target = out_dir / Path(*rel.split("\\"))
+    if not target.is_file():
+        # WolvenKit names a file it has no name for by its hash; take what this run wrote for the hash.
+        alt = sorted(out_dir.rglob(f"{resource_hash(rel)}*"))
+        if not alt:
+            raise ForgeError(f"WolvenKit wrote nothing for {rel}: " + " | ".join(res["errors"] or res["log_tail"][-3:]),
+                             "run WolvenKit.CLI unbundle by hand with the same archive and --hash to see why")
+        target = alt[0]
+    written = [str(target)]
+    if to_json:
+        written.append(str(serialize(target, target.parent)))
+    return {"resource": rel, "archive": str(archive), "also_in": [str(h) for h in hits if h != archive],
+            "written": written, "bytes": target.stat().st_size, "seconds": round(time.time() - t, 1)}
+
+
 def _strip_header(doc: dict) -> dict:
     return {k: v for k, v in doc.items() if k != "Header"}
 

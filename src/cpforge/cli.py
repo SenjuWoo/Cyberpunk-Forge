@@ -51,23 +51,39 @@ def _project(args):
 
 def cmd_doctor(args):
     from .doctor import run
-    return run(args.game, args.require_game)
+    return run(args.game, args.require_game, args.full)
+
+
+GLOBAL_OPTS = ("--game", "--pick", "--compact", "--json")
 
 
 def cmd_capabilities(args):
+    """Brief: every command with its one-line help and required arguments. --full adds every option."""
     p = parser()
     cmds = []
     for action in p._subparsers._group_actions:  # generated from the parser, never a hand-kept list
         for name, sub in action.choices.items():
-            opts = []
+            required, opts = [], []
             for a in sub._actions:
-                if a.dest in ("help",):
+                if a.dest == "help" or (a.option_strings and a.option_strings[0] in GLOBAL_OPTS):
                     continue
-                opts.append({"name": a.option_strings[0] if a.option_strings else a.dest,
-                             "required": bool(a.required) or not a.option_strings, "help": a.help or ""})
-            cmds.append({"command": name, "help": sub.description or "", "args": opts})
-    return {"forge": "Cyberpunk Forge", "version": __version__, "commands": cmds,
-            "global": ["--game <folder>", "--pick <path>", "--compact"], "exit_codes": {"0": "ok", "1": "findings", "2": "named failure", "3": "bug"}}, 0
+                arg = a.option_strings[0] if a.option_strings else a.dest
+                if a.required or not a.option_strings:
+                    required.append(arg if a.nargs not in ("*", "+", "?") else f"{arg}{a.nargs}")
+                opts.append({"name": arg, "required": bool(a.required) or not a.option_strings, "help": a.help or ""})
+            row = {"command": name, "help": sub.description or ""}
+            if required:
+                row["requires"] = required
+            if args.full:
+                row["args"] = opts
+            cmds.append(row)
+    out = {"forge": "Cyberpunk Forge", "version": __version__, "commands": cmds,
+           "global": ["--game <folder>", "--pick <path>", "--compact", "--json (accepted; output is always JSON)"],
+           "exit_codes": {"0": "ok", "1": "findings", "2": "named failure or usage error", "3": "bug"},
+           "start": ["cpforge doctor", 'cpforge plan "<what you want>"', "cpforge verify (in a mod project)"]}
+    if not args.full:
+        out["more"] = "cpforge capabilities --full lists every option; cpforge <command> --help for one command"
+    return out, 0
 
 
 def cmd_plan(args):
@@ -191,6 +207,12 @@ def cmd_tweak(args):
 
 def cmd_res(args):
     from . import resource as R
+    if args.action == "extract":
+        if len(args.files) != 1:
+            raise ForgeError("res extract takes one resource path", 'cpforge res extract "base\\...\\file.mesh" [--out <folder>]')
+        out = Path(args.out) if args.out else home_dir() / "extracted"
+        return R.extract(args.files[0], _game(args), out, Path(args.archive) if args.archive else None,
+                         args.serialize), 0
     files = R.expand_inputs(args.files)
     if not files:
         raise ForgeError("no resource files", "pass files, a folder of resources, or a .txt list file (one path per line)")
@@ -426,7 +448,9 @@ def _build(only: str | None) -> argparse.ArgumentParser:
 
     s = add("doctor", cmd_doctor, "health: CLI, forge payload, game, frameworks, index, tools")
     s.add_argument("--require-game", action="store_true", help="fail when the game is not found")
-    add("capabilities", cmd_capabilities, "list commands and arguments (generated from the parser)")
+    s.add_argument("--full", action="store_true", help="add framework roles and links, tool roles, every inventory row")
+    s = add("capabilities", cmd_capabilities, "list commands and their required arguments (generated from the parser)")
+    s.add_argument("--full", action="store_true", help="also list every option of every command")
     s = add("plan", cmd_plan, "route a request: which surface, templates, docs, steps, what to avoid")
     s.add_argument("request", nargs="+", help="what you want to make or fix, in words")
     s = add("knowledge", cmd_knowledge, "list knowledge docs or print one")
@@ -449,12 +473,18 @@ def _build(only: str | None) -> argparse.ArgumentParser:
     s.add_argument("action", choices=["search", "show", "exists"], help="search <words> | show <Record> | exists <A,B>")
     s.add_argument("query", nargs="+", help="words, a record name, or comma-separated names")
     s.add_argument("--limit", type=int, default=60, help="max results")
-    s = add("res", cmd_res, "game resources via WolvenKit JSON: check, inspect (.mesh/.app/.ent), byte round trip")
-    s.add_argument("action", choices=["check", "inspect", "roundtrip"],
-                   help="check: structural rules | inspect: rules + summary (components, lights, slots) | roundtrip")
-    s.add_argument("files", nargs="+", help="CR2W resource files or their WolvenKit .json; a folder or a .txt list file (one path per line) for many files")
+    s = add("res", cmd_res, "game resources via WolvenKit: check, inspect (.mesh/.app/.ent), byte round trip, "
+            "extract a vanilla file")
+    s.add_argument("action", choices=["check", "inspect", "roundtrip", "extract"],
+                   help="check: structural rules | inspect: rules + summary (components, lights, slots) | roundtrip | "
+                        "extract <resource path>: unbundle it from the game's archives")
+    s.add_argument("files", nargs="+", help="CR2W resource files or their WolvenKit .json; a folder or a .txt list file "
+                   "(one path per line) for many files; for extract, one resource path inside the game's archives")
     s.add_argument("--root", help="archive source root for resolving references (default: the <project>/source/archive the file is in)")
     s.add_argument("--no-game", action="store_true", help="skip looking references up in the game's archives")
+    s.add_argument("--out", help="extract: output folder; the file lands at <out>/<resource path> (default: <forge home>/extracted)")
+    s.add_argument("--archive", help="extract: take it from this .archive (default: the first vanilla archive that holds it)")
+    s.add_argument("--serialize", action="store_true", help="extract: also write WolvenKit JSON beside the file")
     s = add("hash", cmd_hash, "FNV-1a 64 resource-path hash, or TweakDBID with --tweakdb")
     s.add_argument("values", nargs="+", help="paths or record names")
     s.add_argument("--tweakdb", action="store_true", help="hash as TweakDB record names")
@@ -552,12 +582,15 @@ def _usage_failure(e: UsageError, argv: list[str], p: argparse.ArgumentParser) -
     first = next((a for a in argv if not a.startswith("-")), None)
     if first is None:
         out["fix"] = "name a command: cpforge capabilities lists them (try: cpforge doctor)"
+        out["next"] = "cpforge doctor"
     elif first not in names:
         close = difflib.get_close_matches(first, names, n=3, cutoff=0.5)
         out["did_you_mean"] = close
         out["fix"] = (f"cpforge {close[0]} --help" if close else "cpforge capabilities lists every command")
+        out["next"] = f"cpforge {close[0]} --help" if close else "cpforge capabilities"
     else:
         out["fix"] = f"cpforge {first} --help shows every argument of this command"
+        out["next"] = f"cpforge {first} --help"
     return out
 
 
@@ -576,7 +609,12 @@ def main(argv: list[str] | None = None) -> int:
     p = parser(None if asks_help else first)
     if not asks_help and first not in _commands(p):
         p = parser()
-    compact = "--compact" in argv
+    # Indented for a person at a terminal; compact when an agent or a pipe reads it.
+    try:
+        tty = sys.stdout.isatty()
+    except (AttributeError, ValueError):
+        tty = False
+    compact = "--compact" in argv or not tty
     error = None
     try:
         args = p.parse_args(argv)

@@ -17,6 +17,10 @@ the repeatable parts and checks the results.
   path per line). A long path list hits the Windows command-line limit through
   the `.cmd` launcher (about 40 long paths), long before the per-file WolvenKit
   calls themselves are a problem.
+- A vanilla file to copy from: `cpforge res extract <resource path> --out
+  <folder> [--serialize]` finds the vanilla archive that holds it and runs
+  `unbundle <archive> -o <folder> --hash <fnv1a64>` (about 15 s per call with
+  WolvenKit CLI 9.1.1; `--serialize` adds the WolvenKit JSON).
 - A `HandleRefId` of `-1` is WolvenKit's empty handle, not a dangling
   reference: vanilla rigs carry it (for example `woman_base.rig` in
   `ikSetups`), and `cpforge res check` ignores it.

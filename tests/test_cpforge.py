@@ -1390,6 +1390,56 @@ class PayloadTests(unittest.TestCase):
         self.assertGreaterEqual(len(knowledge.docs()), 15)
 
 
+class ExtractTests(Base):
+    """`res extract`: the archive comes from the forge's own lookup; WolvenKit is stubbed."""
+
+    def setUp(self):
+        super().setUp()
+        from cpforge import resource as R
+        self.R = R
+        self.path = "base\\vehicles\\sport\\test.mesh"
+        (self.game / "archive/pc/content").mkdir(parents=True)
+        archive.write_test_archive(self.game / "archive/pc/content/basegame_3_nightcity.archive", {self.path: b"CR2W1"})
+        archive.write_test_archive(self.game / "archive/pc/mod/Other.archive", {self.path: b"CR2W2"})
+        self.calls = []
+
+        def fake_wk(args, timeout=600):
+            self.calls.append(args)
+            arc, out, h = Path(args[1]), Path(args[3]), args[5]
+            self.assertEqual(h, str(util.resource_hash(self.path)))
+            target = out / "base/vehicles/sport/test.mesh"
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(b"CR2W:" + arc.name.encode())
+            return {"exit_code": 0, "errors": [], "log_tail": []}
+        from unittest import mock
+        self.patch = mock.patch.object(R, "_wk", fake_wk)
+        self.patch.start()
+
+    def tearDown(self):
+        self.patch.stop()
+        super().tearDown()
+
+    def test_extract_takes_the_vanilla_archive(self):
+        out = self.tmp / "x"
+        code, d = run_cli("res", "extract", self.path.replace("\\", "/"), "--out", str(out))
+        self.assertEqual(code, 0, d)
+        self.assertTrue(d["archive"].endswith("basegame_3_nightcity.archive"))
+        self.assertEqual(self.calls[0][0], "unbundle")
+        f = Path(d["written"][0])
+        self.assertEqual(f, out / "base/vehicles/sport/test.mesh")
+        self.assertEqual(f.read_bytes(), b"CR2W:basegame_3_nightcity.archive")
+
+    def test_extract_names_what_is_missing(self):
+        code, d = run_cli("res", "extract", "base\\nope.mesh", "--out", str(self.tmp / "x"))
+        self.assertEqual(code, 2)
+        self.assertIn("--vanilla", d["fix"])
+        code, d = run_cli("res", "extract", self.path, "--archive", str(self.tmp / "none.archive"))
+        self.assertEqual(code, 2)
+        code, d = run_cli("res", "extract", self.path, "a", "--out", str(self.tmp / "x"))
+        self.assertEqual(code, 2)
+        self.assertEqual(self.calls, [])
+
+
 class VersionTests(unittest.TestCase):
     def test_version_mirrors(self):
         cl = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
