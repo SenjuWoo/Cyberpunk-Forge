@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.9.1 - 2026-12-17
+
+Fixed
+
+- The modsettings template declared `OnAttach`/`OnDetach` `private`. The
+  compiled bundle declares them public, and redscript 1.0.5 reports the
+  override as `LESS_VISIBLE_OVERRIDE`, so `cpforge compile` and
+  `check --compile` failed on a fresh project. Both are `public` now (template
+  and the Mod Settings doc); the three redscript templates compile clean on
+  redscript 1.0.2, 1.0.5 and the game's own 0.5.x compiler.
+
+Changed
+
+- RED4ext template: RED4ext.SDK pin moved from a34f0ad to a8387fd
+  (2026-12-17, SDK 1.1.0), which declares game 2.51 (runtime 3.0.88.65183).
+  A plugin built on the old pin declared 2.5 and is refused on a 2.51 game.
+  The template builds and its DLL reports runtime 3.0.88.65183. The template
+  now asks for RED4ext 1.32.0, the first release that runs on 2.51.
+- `upstreams.json`: redscript tested on 1.0.5 and the SDK pin above; ArchiveXL
+  1.29 and TweakXL 1.13 are held at the versions the vehicle notes were built
+  with until an in-game test runs on them.
+
 ## 0.9.0 - 2026-12-15
 
 Fixed

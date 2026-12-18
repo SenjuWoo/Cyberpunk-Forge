@@ -5,8 +5,8 @@ Public fields of a redscript class become menu entries through
 
 ```swift
 public class MySettings extends ScriptableSystem {
-  private func OnAttach() { ModSettings.RegisterListenerToClass(this); }
-  private func OnDetach() { ModSettings.UnregisterListenerToClass(this); }
+  public func OnAttach() { ModSettings.RegisterListenerToClass(this); }
+  public func OnDetach() { ModSettings.UnregisterListenerToClass(this); }
 
   @runtimeProperty("ModSettings.mod", "My Mod")
   @runtimeProperty("ModSettings.category", "General")
@@ -22,6 +22,9 @@ public class MySettings extends ScriptableSystem {
 - Keys in wide use: `mod`, `category`, `category.order`, `displayName`,
   `description`, `step`, `min`, `max`, `dependency`, `displayValues.<EnumValue>`
   (enum fields show as a list; `EInputKey` fields as a key binder).
+- Keep `OnAttach`/`OnDetach` `public`: the compiled bundle declares them
+  public, and redscript 1.0.5 reports a `private` override as
+  `LESS_VISIBLE_OVERRIDE` (tolerated in game, an error in `cpforge compile`).
 - Put settings on a `ScriptableSystem`. Mod Settings writes saved values into
   class defaults at startup; a `ScriptableService` is created before that and
   silently keeps code defaults every launch.

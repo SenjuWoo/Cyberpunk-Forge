@@ -7,11 +7,11 @@
 
 public class {{ID}}Settings extends ScriptableSystem {
 
-  private func OnAttach() {
+  public func OnAttach() {
     ModSettings.RegisterListenerToClass(this);
   }
 
-  private func OnDetach() {
+  public func OnDetach() {
     ModSettings.UnregisterListenerToClass(this);
   }
 

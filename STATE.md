@@ -1,6 +1,6 @@
 # STATE
 
-Version: **0.9.0** (2026-12-15, released)
+Version: **0.9.1** (2026-12-17, built and gated locally; not yet released)
 Last known good release: 0.9.0 (tag v0.9.0 at 7799af5; CI run 49635713727
 and CodeQL run 49635711989 green on that commit; open Dependabot, code
 scanning and secret scanning alerts 0; Release run 49636358555 published
@@ -10,7 +10,8 @@ against the zip). Installed with `Install.ps1` under Windows PowerShell 5.1:
 exit 0; `cpforge doctor` ok, problems [], warnings [], both installed skill
 copies `ok`, launcher `ok`. Rollback: v0.8.2 (e855d8d).
 
-NEXT ACTION: pick an open row in `PLAN.md`.
+NEXT ACTION: release 0.9.1 (push, CI and CodeQL green, tag v0.9.1, verify
+the asset, install); then pick an open row in `PLAN.md`.
 
 ## Goal
 
@@ -49,8 +50,17 @@ Audioware, REDmod. Facts come from the installed game.
   20 TweakDB records added. Mods hooking those need a check.
 - No template has been loaded in game (no game launch by design); in-game load
   and gameplay stay the user's test.
-- The game runs redscript 0.5.x; templates were compiled on 1.0.2 in scratch
-  only, not on 1.0.4.
+- The game runs redscript 0.5.x; the redscript templates compile clean on it
+  and, in scratch (a copy of the vanilla bundle plus the release's
+  `scc_lib.dll`), on 1.0.2 and 1.0.5. On 1.0.5 the installed Mod Settings
+  plugin's own scripts log 22 non-fatal errors (listed as `blocking_mods`;
+  the compile still writes its output and the project passes).
+- The RED4ext template targets game 2.51 (SDK a8387fd, DLL runtime
+  3.0.88.65183, built here with CMake and MSVC). This PC's frameworks predate
+  2.51 support (RED4ext 1.31.1, ArchiveXL 1.28.12, TweakXL 1.12.2; 2.51 support
+  came in RED4ext 1.32.0, ArchiveXL 1.29.0, TweakXL 1.13.0).
+- Vehicle notes stay on ArchiveXL 1.28 and TweakXL 1.12 (held in
+  `upstreams.json`) until an in-game test runs on 1.29 / 1.13.
 - `doctor` shows the redscript version as null: `scc_lib.dll` and `scc.exe`
   carry no version resource.
 - Installer paths without a test: a real AppData redirect with the folder

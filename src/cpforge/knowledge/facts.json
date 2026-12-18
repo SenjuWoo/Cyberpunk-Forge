@@ -86,9 +86,9 @@
     },
     "redscript.scc_cli": {
       "tier": "tool-validated",
-      "source": "observed with redscript 0.5.32 and 1.0.2; https://github.com/jac3km4/redscript/tree/v1.0.2/crates/scc (cli/src/arguments.rs, capi/include/scc.h, core/src/migration.rs)",
+      "source": "observed with redscript 0.5.32, 1.0.2 and 1.0.5; https://github.com/jac3km4/redscript/tree/v1.0.2/crates/scc (cli/src/arguments.rs, capi/include/scc.h, core/src/migration.rs)",
       "value": "redscript 1.0 scc.exe takes the parent of the -compile folder as r6 and its parent as the game root, ignores -outputCacheFile, and always shows a modal 'REDscript error' box on failure. cpforge drives engine/tools/scc_lib.dll instead (settings_new(<tmp>/r6), set_custom_cache_file, set_output_cache_file, add_script_path, settings_disable_error_popup since 0.5.28) in a child process, on a scratch root <tmp>/r6/scripts + <tmp>/r6/cache; the log lands in <tmp>/r6/logs. The 1.0 'REDscript migration' OK/Cancel box has no switch and rewrites scripts in place on OK: the forge copies plugin .reds into the scratch and answers that box with Cancel on a hidden desktop.",
-      "detail": "The standalone compiler can overflow its stack on a full load order of several hundred mods (the in-game compile does not). Compile a mod with only its dependencies."
+      "detail": "The standalone compiler can overflow its stack on a full load order of several hundred mods (the in-game compile does not). Compile a mod with only its dependencies. From 1.0.5 scc logs runtime-tolerated diagnostics (ErrorAllowedAtRuntime: LESS_VISIBLE_OVERRIDE, IMPORT_IS_PRIVATE, annotation checks) as [ERROR] lines while still writing the output; 1.0.2 dropped them (crates/compiler/frontend/src/diagnostic.rs at v1.0.5)."
     },
     "redscript.logging": {
       "tier": "tool-validated",
@@ -139,7 +139,7 @@
         "exports": "bool Main(RED4ext::v1::PluginHandle, RED4ext::v1::EMainReason, const RED4ext::v1::Sdk*); void Query(RED4ext::v1::PluginInfo*); uint32_t Supports()",
         "macros": "RED4EXT_C_EXPORT, RED4EXT_CALL, RED4EXT_V1_SEMVER, RED4EXT_V1_RUNTIME_VERSION_LATEST, RED4EXT_V1_SDK_VERSION_CURRENT, RED4EXT_API_VERSION_1",
         "cmake": "FetchContent RED4ext.SDK, link RED4ext::SDK, C++20, x64",
-        "runtime_note": "SDK tag 1.0.0 defines LATEST as 2.31; 2.5 support landed in commit 0f5eba4 (2026-10-22); the template pins a34f0ad (2026-11-13, same Api headers). A plugin declaring runtime 2.31 is refused by RED4ext on a 2.5 game."
+        "runtime_note": "SDK tag 1.0.0 defines LATEST as 2.31; 2.5 support landed in commit 0f5eba4 (2026-10-22), 2.51 support (LATEST = 3.0.88.65183, SDK 1.1.0) in a8387fd (2026-12-17), which the template pins (tool-validated: the built DLL's Query reports runtime 3.0.88.65183, sdk 1.1.0). RED4ext loads a plugin only when its runtime is one the loader supports; RED4ext 1.32.0+ supports 2.51 only, so a plugin declaring 2.5 is refused on a 2.51 game."
       }
     },
     "redmod.info_json": {"tier": "docs", "source": "https://wiki.redmodding.org/cyberpunk-2077-modding/for-mod-creators-theory/modding-tools/redmod",

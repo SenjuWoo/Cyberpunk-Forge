@@ -698,6 +698,16 @@ class ProjectTests(Base):
     def test_every_template_kind_exists(self):
         self.assertEqual(sorted(project.templates()), sorted(ALL_KINDS))
 
+    def test_settings_system_overrides_stay_public(self):
+        # redscript 1.0.5 reports LESS_VISIBLE_OVERRIDE for a private OnAttach/OnDetach:
+        # the compiled bundle declares ScriptableSystem's lifecycle methods public.
+        out, _ = self.new(["modsettings"])
+        reds = (out / "game/r6/scripts/TestMod/TestModSettings.reds").read_text(encoding="utf-8")
+        self.assertIn("public func OnAttach()", reds)
+        self.assertIn("public func OnDetach()", reds)
+        doc = (Path(project.__file__).parent / "knowledge/mod-settings.md").read_text(encoding="utf-8")
+        self.assertNotIn("private func OnAttach", doc)
+
     def test_check_passes_on_fresh_project(self):
         out, _ = self.new()
         index.build(self.game)

@@ -14,9 +14,9 @@
       "id": "red4ext-sdk",
       "kind": "github-commit",
       "source": "WopsS/RED4ext.SDK",
-      "tested": "a34f0ad0a9e4f37cbe1fe001e4ff68c2949d0665",
+      "tested": "a8387fdd343564c0d5bf6fe6e0b9d9dc666ba551",
       "adopt": "src/cpforge/templates/red4ext/source/red4ext/CMakeLists.txt",
-      "note": "Fetched at build time by the red4ext template; pinned to a commit declaring game 2.5."
+      "note": "Fetched at build time by the red4ext template; pinned to a commit declaring game 2.51 (SDK 1.1.0). Move it only after a test build (cpforge build on the template; CI job red4ext-template)."
     },
     {
       "id": "wolvenkit-cli",
@@ -30,9 +30,9 @@
       "id": "redscript",
       "kind": "github-release",
       "source": "jac3km4/redscript",
-      "tested": "1.0.2",
+      "tested": "1.0.5",
       "adopt": "STATE.md",
-      "note": "Templates were compiled in scratch on 1.0.2; PLAN.md tracks 1.0.4."
+      "note": "Templates compile clean in scratch on 1.0.2 and 1.0.5 (cpforge compile/check --compile against a scratch root holding that release's scc_lib.dll); the minimum the templates declare stays 1.0.2."
     },
     {
       "id": "archivexl",
@@ -40,7 +40,9 @@
       "source": "psiberx/cp2077-archive-xl",
       "tested": "1.28",
       "adopt": "src/cpforge/knowledge/vehicles.md",
-      "note": "Version the vehicle build notes were made with; the repo tags have a leading v."
+      "note": "Version the vehicle build notes were made with; the repo tags have a leading v.",
+      "hold": "The vehicle notes record an in-game car build; the forge never launches the game, so no newer version can be proven here. Release notes 1.28.13 to 1.29.1 list only game 2.51 support and fixes (garment appearance crash, cooked mappins, sub-node deletion error reporting), nothing the vehicle rules or the archivexl template use. Lifts when the user's in-game vehicle test (PLAN N2) runs on 1.29.",
+      "hold_at": "v1.29.1"
     },
     {
       "id": "tweakxl",
@@ -48,7 +50,9 @@
       "source": "psiberx/cp2077-tweak-xl",
       "tested": "1.12",
       "adopt": "src/cpforge/knowledge/vehicles.md",
-      "note": "Version the vehicle build notes were made with; the repo tags have a leading v."
+      "note": "Version the vehicle build notes were made with; the repo tags have a leading v.",
+      "hold": "The vehicle notes record an in-game car build; the forge never launches the game, so no newer version can be proven here. Release notes 1.13.0 and 1.13.1 list only game 2.51 support and a TweakDBID string registration fix, no YAML format change the vehicle records or the tweakxl template use. Lifts when the user's in-game vehicle test (PLAN N2) runs on 1.13.",
+      "hold_at": "v1.13.1"
     },
     {
       "id": "blender",

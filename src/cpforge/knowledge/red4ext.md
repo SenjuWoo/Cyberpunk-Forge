@@ -14,10 +14,11 @@ C++20 and the v1 SDK API:
 - `aInfo->runtime = RED4EXT_V1_RUNTIME_VERSION_LATEST`
 - logging: `aSdk->logger->InfoF(aHandle, "...", ...)` into `red4ext/logs/`
 
-The SDK is pinned to commit `a34f0ad` (2026-11-13; game 2.5 runtime 3.0.88.46235,
-added in `0f5eba4`). The tagged 1.0.0
-release still declares 2.31 as latest, and RED4ext refuses a plugin built for
-another runtime. Move the pin only after a test build.
+The SDK is pinned to commit `a8387fd` (2026-12-17, SDK 1.1.0; game 2.51 runtime
+3.0.88.65183). The tagged 1.0.0 release still declares 2.31 as latest, and
+RED4ext refuses a plugin built for another runtime: a 2.5 build (3.0.88.46235)
+does not load on 2.51, and RED4ext 1.32.0 and newer run only on 2.51. Move the
+pin only after a test build.
 
 ## Build
 
