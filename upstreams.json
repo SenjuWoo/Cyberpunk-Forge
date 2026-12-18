@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "owner": "cyberpunk-forge",
+  "upstreams": [
+    {
+      "id": "pyyaml",
+      "kind": "pypi",
+      "source": "PyYAML",
+      "tested": "6",
+      "adopt": "pyproject.toml",
+      "note": "Range pin (>=6), lower bound recorded."
+    },
+    {
+      "id": "red4ext-sdk",
+      "kind": "github-commit",
+      "source": "WopsS/RED4ext.SDK",
+      "tested": "a34f0ad0a9e4f37cbe1fe001e4ff68c2949d0665",
+      "adopt": "src/cpforge/templates/red4ext/source/red4ext/CMakeLists.txt",
+      "note": "Fetched at build time by the red4ext template; pinned to a commit declaring game 2.5."
+    },
+    {
+      "id": "wolvenkit-cli",
+      "kind": "github-release",
+      "source": "WolvenKit/WolvenKit",
+      "tested": "9.1.1",
+      "adopt": "src/cpforge/knowledge/wolvenkit.md",
+      "note": "WolvenKit CLI version the res extract timings were measured with."
+    },
+    {
+      "id": "redscript",
+      "kind": "github-release",
+      "source": "jac3km4/redscript",
+      "tested": "1.0.2",
+      "adopt": "STATE.md",
+      "note": "Templates were compiled in scratch on 1.0.2; PLAN.md tracks 1.0.4."
+    },
+    {
+      "id": "archivexl",
+      "kind": "github-release",
+      "source": "psiberx/cp2077-archive-xl",
+      "tested": "1.28",
+      "adopt": "src/cpforge/knowledge/vehicles.md",
+      "note": "Version the vehicle build notes were made with; the repo tags have a leading v."
+    },
+    {
+      "id": "tweakxl",
+      "kind": "github-release",
+      "source": "psiberx/cp2077-tweak-xl",
+      "tested": "1.12",
+      "adopt": "src/cpforge/knowledge/vehicles.md",
+      "note": "Version the vehicle build notes were made with; the repo tags have a leading v."
+    },
+    {
+      "id": "blender",
+      "kind": "manual",
+      "source": "Blender (blender.org)",
+      "tested": "5",
+      "adopt": "src/cpforge/knowledge/vehicles.md",
+      "note": "Vehicle notes assume Blender 5.x, which has no Collada importer; the version shows in Blender's About box."
+    },
+    {
+      "id": "cyberpunk-2077",
+      "kind": "manual",
+      "source": "Cyberpunk 2077 (CD PROJEKT RED)",
+      "tested": "2.51",
+      "adopt": "STATE.md",
+      "note": "Game build the local index was built on (exe 3.0.88.65183); shown by cpforge doctor."
+    }
+  ]
+}
