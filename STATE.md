@@ -1,17 +1,18 @@
 # STATE
 
-Version: **0.9.1** (2026-12-17, built and gated locally; not yet released)
-Last known good release: 0.9.0 (tag v0.9.0 at 7799af5; CI run 49635713727
-and CodeQL run 49635711989 green on that commit; open Dependabot, code
-scanning and secret scanning alerts 0; Release run 49636358555 published
-`Cyberpunk-Forge-0.9.0-source.zip` SHA-256 `c2b5eb9c9078d1b3e74584e305fb56bb8f40598ea84b32b91d1e1ffc4bcce2c3`,
-identical to a local `TZ=UTC git archive`; manifest 110 files verified
+Version: **0.9.1** (2026-12-17, released)
+Last known good release: 0.9.1 (tag v0.9.1 at 6b59443; CI run 50213565417
+(all 11 jobs, including the RED4ext template build on SDK a8387fd) and
+CodeQL run 50213564210 green on that commit; open Dependabot, code scanning
+and secret scanning alerts 0; Release run 50213842856 published
+`Cyberpunk-Forge-0.9.1-source.zip` SHA-256 `dd91a3568483c51c2f369861bceebefa96469e36077d455535f647e8e83a195a`,
+identical to a local `TZ=UTC git archive`; manifest 111 files verified
 against the zip). Installed with `Install.ps1` under Windows PowerShell 5.1:
-exit 0; `cpforge doctor` ok, problems [], warnings [], both installed skill
-copies `ok`, launcher `ok`. Rollback: v0.8.2 (e855d8d).
+exit 0, 161 tests ok (a first run stopped once on an installer test that did
+not fail again, PLAN N8); `cpforge --version` 0.9.1, `cpforge doctor` ok, problems [], warnings [], both
+installed skill copies `ok`, launcher `ok`. Rollback: v0.9.0 (7799af5).
 
-NEXT ACTION: release 0.9.1 (push, CI and CodeQL green, tag v0.9.1, verify
-the asset, install); then pick an open row in `PLAN.md`.
+NEXT ACTION: pick an open row in `PLAN.md`.
 
 ## Goal
 

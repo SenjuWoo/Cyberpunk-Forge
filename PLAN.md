@@ -11,6 +11,7 @@ the archive.
 | N4 | Field-type check for `.tweak` and YAML values against the record schema | pending | - | cmd:python tests/run_tests.py |
 | N6 | Redscript version in `doctor` without a compile (the DLL has no version resource; the C API may expose one) | pending | - | cmd:cpforge doctor --pick game.frameworks |
 | N7 | Low verifier notes: the no-libyaml tab fallback leaves a line with an apostrophe in an unquoted value unreadable; two first reads of a schema-3 index at the same moment can make one report "unreadable" once | pending | - | cmd:python tests/run_tests.py |
+| N8 | Intermittent installer-test failure: during one `Install.ps1` run (2026-12-17, 0.9.1, other heavy jobs running on the PC) `test_redirect_fallback_creates_folder_then_rechecks` returned exit 4 "redirected" and stopped the install; it passed in the gate, in the next two installs and in four direct runs (pwsh with and without PSModulePath, hidden Windows PowerShell twice). Suspect: the 5 s deadline of the WMI mkdir in `New-ForgeHomeOutsidePackage` under load; confirm with a timing log before changing it | pending | - | cmd:python tests/run_tests.py under load, then Install.ps1 |
 
 ## Not planned
 
