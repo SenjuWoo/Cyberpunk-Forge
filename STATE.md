@@ -12,6 +12,8 @@ exit 0, 161 tests ok (a first run stopped once on an installer test that did
 not fail again, PLAN N8); `cpforge --version` 0.9.1, `cpforge doctor` ok, problems [], warnings [], both
 installed skill copies `ok`, launcher `ok`. Rollback: v0.9.0 (7799af5).
 
+After 0.9.1 on main (maintainer runbook only, no release): AGENTS.md gained the learning-loop rule (2026-12-18): lessons are judged on their merits, and what is learned about another owner's work goes to that owner through the bundle's `lesson.py drop`.
+
 NEXT ACTION: pick an open row in `PLAN.md`.
 
 ## Goal

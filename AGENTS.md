@@ -88,3 +88,11 @@
 - Paths with spaces, `!`, parentheses: pass argv lists, never shell strings.
 - Batch/PowerShell files CRLF, everything else LF (`.gitattributes`).
 - Evidence tiers stay separate: static, compile, package, load, gameplay.
+
+## Learning loop
+
+- Before working, read `lesson-inbox/` and judge each lesson on its merits: reproduce a defect and fix it with a
+  test, apply anything else that holds, then close it with `lesson.py done <file> --into "<file or commit>"`
+  (or `--into "rejected: <reason>"`).
+- What you learn about another owner's tool, forge or skill that the next agent should not have to rediscover
+  goes to that owner with the bundle's `lesson.py drop <owner>`; a defect is only one case of that.
