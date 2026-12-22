@@ -17,6 +17,7 @@ import shutil
 from pathlib import Path
 
 from . import __version__
+from .game import needed_for_patch, version_tuple
 from .util import TEMPLATES_DIR, ForgeError, inside, load_json, save_json
 
 MANIFEST = "cpforge.json"
@@ -141,6 +142,12 @@ def new_project(name: str, kinds: list[str], out_dir: Path, author: str = "", de
             requires.setdefault(r["id"], r)
         for vf in available[kind].get("version_files", []):
             version_files.append({"path": vf["path"].replace("__ID__", ident), "pattern": vf["pattern"]})
+    # A template's minimum is raised to the first release that runs on the project's game patch.
+    patch = (existing or {}).get("game_patch") or _installed_patch()
+    for r in list(requires.values()):
+        need = needed_for_patch(r["id"], patch)
+        if need and version_tuple(r.get("min")) < version_tuple(need):
+            requires[r["id"]] = {**r, "min": need}
     if existing:
         manifest = existing
         manifest["kinds"] = sorted(set(manifest.get("kinds", [])) | set(kinds))
@@ -151,7 +158,7 @@ def new_project(name: str, kinds: list[str], out_dir: Path, author: str = "", de
             v for v in version_files if (v["path"], v["pattern"]) not in have_vf)
     else:
         manifest = {"schema": 1, "name": name, "id": ident, "version": "0.1.0", "author": values["AUTHOR"],
-                    "description": values["DESCRIPTION"], "kinds": kinds, "game_patch": _installed_patch(),
+                    "description": values["DESCRIPTION"], "kinds": kinds, "game_patch": patch,
                     "requires": list(requires.values()), "script_dependencies": [],
                     "version_files": version_files, "nexus": {"mod_id": None, "summary": ""},
                     "created_with": f"cpforge {__version__}"}

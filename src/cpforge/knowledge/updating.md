@@ -1,7 +1,8 @@
 # Updating a mod for a new game patch
 
-1. `cpforge doctor` - confirms the game version and that the frameworks are
-   current for it.
+1. `cpforge doctor` - shows the game patch and warns about each installed
+   framework older than the first release for it (RED4ext, CET, ArchiveXL,
+   TweakXL, Codeware, Mod Settings, Input Loader), with where to get it.
 2. `cpforge index` - rebuild the API/TweakDB index for the new version (the
    index is stored per game version, so old and new can be compared).
    `cpforge api diff <old> <new> --project <mod>` lists removed classes,

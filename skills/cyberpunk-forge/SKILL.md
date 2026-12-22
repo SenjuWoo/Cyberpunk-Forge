@@ -3,7 +3,7 @@ name: cyberpunk-forge
 description: Make, check, fix, package and publish Cyberpunk 2077 mods with Cyberpunk Forge (cpforge). Use for redscript, Cyber Engine Tweaks Lua, TweakXL, ArchiveXL, RED4ext C++ plugins, Input Loader, Mod Settings, Audioware, REDmod, WolvenKit archives, mod conflicts, broken mods after a game patch, redscript compile errors, CET errors, and Nexus releases.
 ---
 
-# Cyberpunk Forge (cpforge 0.9.1)
+# Cyberpunk Forge (cpforge 0.9.2)
 
 Use the forge as the evidence layer. Never write a class, method, record or
 resource path from memory when `cpforge` can read it from the installed game.
@@ -17,7 +17,8 @@ If `cpforge` is not on PATH, run `cpforge.cmd` from the forge folder or
 ## Default sequence
 
 1. `cpforge doctor` - game found, patch (`game.version.patch`), frameworks
-   and their versions, tools. Read `problems` and `warnings`; run each `fix`.
+   and their versions, tools. Read `problems` and `warnings`; run each `fix`
+   (`game.frameworks.patch` names loaders too old for the installed patch).
 2. `cpforge index` when a warning says the index is missing or stale (once per
    patch; old patches' indexes are kept).
 3. `cpforge plan "<the request>"` - route, templates, docs, steps, what to avoid.

@@ -14,7 +14,7 @@
       "id": "red4ext-sdk",
       "kind": "github-commit",
       "source": "WopsS/RED4ext.SDK",
-      "tested": "a8387fdd343564c0d5bf6fe6e0b9d9dc666ba551",
+      "tested": "f9b8e142ef2c151025190fa0ab8210f3d94429bc",
       "adopt": "src/cpforge/templates/red4ext/source/red4ext/CMakeLists.txt",
       "note": "Fetched at build time by the red4ext template; pinned to a commit declaring game 2.51 (SDK 1.1.0). Move it only after a test build (cpforge build on the template; CI job red4ext-template)."
     },
@@ -41,8 +41,8 @@
       "tested": "1.28",
       "adopt": "src/cpforge/knowledge/vehicles.md",
       "note": "Version the vehicle build notes were made with; the repo tags have a leading v.",
-      "hold": "The vehicle notes record an in-game car build; the forge never launches the game, so no newer version can be proven here. Release notes 1.28.13 to 1.29.1 list only game 2.51 support and fixes (garment appearance crash, cooked mappins, sub-node deletion error reporting), nothing the vehicle rules or the archivexl template use. Lifts when the user's in-game vehicle test (PLAN N2) runs on 1.29.",
-      "hold_at": "v1.29.1"
+      "hold": "The vehicle notes record an in-game car build; the forge never launches the game, so no newer version can be proven here. Release notes 1.28.13 to 1.29.3 list only game 2.51 support, mod.io compatibility and fixes (garment appearance crash and layering, cooked mappins and world nodes, sub-node deletion error reporting), nothing the vehicle rules or the archivexl template use. Lifts when the user's in-game vehicle test (PLAN N2) runs on 1.29.",
+      "hold_at": "v1.29.3"
     },
     {
       "id": "tweakxl",

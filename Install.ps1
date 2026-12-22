@@ -29,19 +29,20 @@ function Test-ForgeAppData {
 function New-ForgeHomeOutsidePackage {
   # A process WMI starts is outside the MSIX container, so its mkdir creates the real folder;
   # writes inside an existing real folder are not redirected.
-  param([string]$Dir, [int]$TimeoutSeconds = 5)
+  param([string]$Dir, [int]$TimeoutSeconds = 60)
   try {
     $r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = ('cmd /c mkdir "{0}"' -f $Dir) } -ErrorAction Stop
   } catch {
     return $false
   }
   if ($r.ReturnValue -ne 0) { return $false }
+  # Until the folder is there or its mkdir has ended; the limit only matters when the PC is so busy
+  # that cmd has not started yet.
   $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
-  while ((Get-Date) -lt $deadline) {
+  while (-not (Test-Path -LiteralPath $Dir) -and (Get-Date) -lt $deadline) {
     if (-not (Get-Process -Id $r.ProcessId -ErrorAction SilentlyContinue)) { break }
     Start-Sleep -Milliseconds 100
   }
-  while (-not (Test-Path -LiteralPath $Dir) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 100 }
   return (Test-Path -LiteralPath $Dir)
 }
 

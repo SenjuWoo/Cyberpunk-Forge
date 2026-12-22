@@ -1,20 +1,10 @@
 # STATE
 
-Version: **0.9.1** (2026-12-17, released)
-Last known good release: 0.9.1 (tag v0.9.1 at 6b59443; CI run 50213565417
-(all 11 jobs, including the RED4ext template build on SDK a8387fd) and
-CodeQL run 50213564210 green on that commit; open Dependabot, code scanning
-and secret scanning alerts 0; Release run 50213842856 published
-`Cyberpunk-Forge-0.9.1-source.zip` SHA-256 `dd91a3568483c51c2f369861bceebefa96469e36077d455535f647e8e83a195a`,
-identical to a local `TZ=UTC git archive`; manifest 111 files verified
-against the zip). Installed with `Install.ps1` under Windows PowerShell 5.1:
-exit 0, 161 tests ok (a first run stopped once on an installer test that did
-not fail again, PLAN N8); `cpforge --version` 0.9.1, `cpforge doctor` ok, problems [], warnings [], both
-installed skill copies `ok`, launcher `ok`. Rollback: v0.9.0 (7799af5).
+Version: **0.9.2** (2026-12-22, committed locally; not pushed, tagged or installed yet)
+Last known good release: 0.9.1 (tag v0.9.1 at 6b59443; source zip SHA-256
+`dd91a3568483c51c2f369861bceebefa96469e36077d455535f647e8e83a195a`).
 
-After 0.9.1 on main (maintainer runbook only, no release): AGENTS.md gained the learning-loop rule (2026-12-18): lessons are judged on their merits, and what is learned about another owner's work goes to that owner through the bundle's `lesson.py drop`.
-
-NEXT ACTION: pick an open row in `PLAN.md`.
+NEXT ACTION: release 0.9.2 by the steps in `AGENTS.md`, then pick an open row in `PLAN.md`.
 
 ## Goal
 
@@ -58,10 +48,12 @@ Audioware, REDmod. Facts come from the installed game.
   `scc_lib.dll`), on 1.0.2 and 1.0.5. On 1.0.5 the installed Mod Settings
   plugin's own scripts log 22 non-fatal errors (listed as `blocking_mods`;
   the compile still writes its output and the project passes).
-- The RED4ext template targets game 2.51 (SDK a8387fd, DLL runtime
+- The RED4ext template targets game 2.51 (SDK f9b8e14, DLL runtime
   3.0.88.65183, built here with CMake and MSVC). This PC's frameworks predate
   2.51 support (RED4ext 1.31.1, ArchiveXL 1.28.12, TweakXL 1.12.2; 2.51 support
-  came in RED4ext 1.32.0, ArchiveXL 1.29.0, TweakXL 1.13.0).
+  came in RED4ext 1.32.0, ArchiveXL 1.29.0, TweakXL 1.13.0); `doctor` lists every
+  one that is behind (`game.frameworks.patch`). A new game patch needs its row
+  in `first_for_patch` (`knowledge/frameworks.json`).
 - Vehicle notes stay on ArchiveXL 1.28 and TweakXL 1.12 (held in
   `upstreams.json`) until an in-game test runs on 1.29 / 1.13.
 - `doctor` shows the redscript version as null: `scc_lib.dll` and `scc.exe`

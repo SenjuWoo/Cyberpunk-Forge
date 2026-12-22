@@ -175,6 +175,34 @@ def frameworks(root: Path) -> list[dict]:
     return out
 
 
+def _patch_number(label) -> float:
+    """'2.51' as the decimal CDPR counts in (2.6 comes after 2.51); 0.0 when there is no label."""
+    m = re.match(r"\d+(?:\.\d+)?", str(label or ""))
+    return float(m.group()) if m else 0.0
+
+
+def version_tuple(text) -> tuple[int, ...]:
+    return tuple(int(n) for n in re.findall(r"\d+", str(text or "")))
+
+
+def needed_for_patch(framework_id: str, patch) -> str | None:
+    """Oldest release of a framework that runs on this game patch (frameworks.json first_for_patch), when known."""
+    known = next((f.get("first_for_patch") or {} for f in _registry("frameworks.json")["frameworks"]
+                  if f["id"] == framework_id), {})
+    reached = [p for p in known if _patch_number(p) <= _patch_number(patch)]
+    return known[max(reached, key=_patch_number)] if reached else None
+
+
+def behind_patch(fws: list[dict], patch) -> list[dict]:
+    """Installed frameworks older than the first release for the installed game patch."""
+    out = []
+    for f in fws:
+        need = needed_for_patch(f["id"], patch)
+        if need and f["version"] and version_tuple(f["version"]) < version_tuple(need):
+            out.append({"id": f["id"], "version": f["version"], "needs": need, "get": f.get("repo") or f.get("nexus")})
+    return out
+
+
 def framework_map(root: Path) -> dict[str, dict]:
     return {f["id"]: f for f in frameworks(root)}
 

@@ -32,6 +32,8 @@ class UsageTests(Base):
         self.assertEqual((code, err), (2, ""))
         self.assertEqual(d["did_you_mean"][0], "doctor")
         self.assertIn("cpforge doctor --help", d["fix"])
+        d = json.loads(raw_cli("frobnicate")[1])  # nothing close: the list, not a random command
+        self.assertEqual((d["did_you_mean"], d["next"]), ([], "cpforge capabilities"))
         code, out, err = raw_cli("api")
         d = json.loads(out)
         self.assertEqual((code, err), (2, ""))

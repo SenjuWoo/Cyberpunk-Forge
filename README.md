@@ -83,7 +83,7 @@ cpforge doctor
 cpforge index
 ```
 
-`index` reads your game once per patch (about 15 seconds on 2.5) and stores the
+`index` reads your game once per patch (15 to 100 seconds measured, depending on how many mods are installed) and stores the
 result under `%LOCALAPPDATA%\CyberpunkForge`. If the game is not found, pass
 `--game "<folder with bin\x64\Cyberpunk2077.exe>"` or set `CP2077_ROOT`.
 
@@ -113,8 +113,8 @@ answers in JSON with the closest match and the command to run next.
 `cpforge capabilities` lists all 27 commands with their required arguments
 (`--full` adds every option), generated from the parser. `cpforge doctor`
 separates `problems` (the forge is broken) from `warnings` (what this PC
-lacks: no index for this game build, a drifted installed skill), each with
-its fix.
+lacks: no index for this game build, frameworks older than the game patch, a
+drifted installed skill), each with its fix.
 
 | Need | Command |
 |---|---|
@@ -155,12 +155,12 @@ its fix.
 | `tweakxl` | TweakXL YAML with a cloned record |
 | `archivexl` | `.archive.xl` (factory + localization) and the item record; resources go in `source/archive/` |
 | `input` | Input Loader XML (context, action, rebindable key) + redscript listener |
-| `red4ext` | C++20 CMake plugin on the RED4ext SDK v1 API, pinned to a tested SDK commit for game 2.5 |
+| `red4ext` | C++20 CMake plugin on the RED4ext SDK v1 API, pinned to a tested SDK commit for game 2.51 |
 | `audioware` | Audioware manifest and a placeholder sound |
 | `redmod` | REDmod `info.json` package |
 
 Kinds combine: `cpforge new "My Mod" --kind redscript --kind cet --kind tweakxl`.
-The redscript templates compile against the 2.5 script bundle, and CI builds
+The redscript templates compile against the 2.51 script bundle, and CI builds
 the RED4ext template on Windows.
 
 A project looks like this:
@@ -201,7 +201,7 @@ fake game tree, the command line, every template through the real CLI, a
 cold-start budget and a reproducible source archive. It ends in one `failures`
 list, and on a machine with the game it also runs `doctor` and compiles a
 template with the game's compiler. CI runs it on every push, on Windows and
-Linux with Python 3.10, 3.13, 3.14 and 3.15. CI also checks Lua syntax with
+Linux with the oldest supported and the newest Python. CI also checks Lua syntax with
 luajit, runs the installer twice and then the uninstaller on Windows, and
 builds the RED4ext template with CMake and MSVC. Each release carries a
 SHA-256 and a manifest of every file in the source zip.

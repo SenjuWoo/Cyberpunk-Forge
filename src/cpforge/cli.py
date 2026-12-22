@@ -584,7 +584,7 @@ def _usage_failure(e: UsageError, argv: list[str], p: argparse.ArgumentParser) -
         out["fix"] = "name a command: cpforge capabilities lists them (try: cpforge doctor)"
         out["next"] = "cpforge doctor"
     elif first not in names:
-        close = difflib.get_close_matches(first, names, n=3, cutoff=0.5)
+        close = difflib.get_close_matches(first, names, n=3, cutoff=0.7)
         out["did_you_mean"] = close
         out["fix"] = (f"cpforge {close[0]} --help" if close else "cpforge capabilities lists every command")
         out["next"] = f"cpforge {close[0]} --help" if close else "cpforge capabilities"

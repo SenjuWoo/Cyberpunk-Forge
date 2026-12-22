@@ -10,7 +10,7 @@
   keys).
 - **No game data in the repository.** Tests build a fake game tree.
 - **RED4ext.SDK pinned to a commit** (0f5eba4, moved to a34f0ad in 0.7.0 and to
-  a8387fd, game 2.51, in 0.9.1 after a test build), not tag 1.0.0: the tag declares 2.31
+  a8387fd, game 2.51, in 0.9.1; f9b8e14 in 0.9.2; each after a test build), not tag 1.0.0: the tag declares 2.31
   as the latest runtime and RED4ext refuses such a plugin on 2.5. Move the pin
   only after a CI build.
 - **Fetched build dependencies live in the forge home** (short path): the SDK's

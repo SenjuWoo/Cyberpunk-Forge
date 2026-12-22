@@ -10,7 +10,7 @@ from pathlib import Path
 
 from . import __version__
 from . import index as idxmod
-from .game import find_game, frameworks, game_version, inventory, tools
+from .game import behind_patch, find_game, frameworks, game_version, inventory, tools
 from .project import templates
 from .util import KNOWLEDGE_DIR, PKG_DIR, TEMPLATES_DIR, ForgeError, home_dir
 
@@ -204,6 +204,12 @@ def run(game_arg: str | None = None, require_game: bool = False, full: bool = Fa
         if missing_core:
             warnings.append({"section": "game.frameworks", "warning": "core frameworks not installed: "
                              + ", ".join(missing_core), "fix": "install them from the links in cpforge doctor --full"})
+        behind = behind_patch(fws, version.get("patch"))
+        if behind:
+            warnings.append({"section": "game.frameworks.patch", "warning": f"older than game patch {version['patch']} "
+                             "needs, so mods built on them may not load: "
+                             + ", ".join(f"{b['id']} {b['version']} (needs {b['needs']})" for b in behind),
+                             "fix": "update them, RED4ext first: " + " ".join(b["get"] + "/releases" for b in behind)})
         inv = inventory(root)
         if not full and len(inv["redmod_deployed"]) > BRIEF_LIST:
             inv["redmod_deployed_total"] = len(inv["redmod_deployed"])

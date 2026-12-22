@@ -126,6 +126,33 @@ class DoctorTests(unittest.TestCase):
         with mock.patch.object(game, "file_version", lambda p: "3.0.88.65183"):
             self.assertEqual(game.game_version(self.game)["patch"], "2.51")
 
+    def test_frameworks_older_than_the_game_patch_are_a_warning(self):
+        # After a game update the old loaders are still installed, so "installed" alone read as healthy.
+        for rel in ("red4ext/RED4ext.dll", "red4ext/plugins/ArchiveXL/ArchiveXL.dll"):
+            (self.game / rel).parent.mkdir(parents=True, exist_ok=True)
+            (self.game / rel).write_bytes(b"")
+
+        def versions(exe, red4ext):
+            return lambda p: {"Cyberpunk2077.exe": exe, "RED4ext.dll": red4ext, "ArchiveXL.dll": "1.29.0.40000"}.get(p.name)
+
+        def warned(exe, red4ext):
+            with mock.patch.object(game, "file_version", versions(exe, red4ext)):
+                return next((w for w in doctor.run()[0]["warnings"] if w["section"] == "game.frameworks.patch"), None)
+
+        w = warned("3.0.88.65183", "1.31.1.0")
+        self.assertIn("red4ext 1.31.1.0 (needs 1.32.0)", w["warning"])
+        self.assertNotIn("archivexl", w["warning"])
+        self.assertIsNone(warned("3.0.88.65183", "1.32.0.0"))
+        self.assertIsNone(warned("3.0.88.46235", "1.31.1.0"), "2.5 runs RED4ext 1.31")
+
+    def test_new_project_requires_versions_that_run_on_its_patch(self):
+        from cpforge import project
+        for exe, want in (("3.0.88.65183", "1.29.0"), ("3.0.88.46235", "1.28.0")):
+            with mock.patch.object(game, "file_version", lambda p, exe=exe: exe):
+                project.new_project("Patch Mod", ["archivexl"], self.tmp / exe)
+            m = json.loads((self.tmp / exe / "cpforge.json").read_text(encoding="utf-8"))
+            self.assertEqual({r["id"]: r["min"] for r in m["requires"]}["archivexl"], want)
+
     def test_new_project_records_the_installed_patch(self):
         from cpforge import project
         with mock.patch.object(game, "file_version", lambda p: "3.0.99.1"), \

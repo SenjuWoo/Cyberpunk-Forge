@@ -1006,6 +1006,8 @@ class CliTests(Base):
         self.assertIn("--kind archivexl", d["scaffold"])
         for text in ("a hoodie for V", "new sneakers", "replace the glasses"):
             self.assertEqual(run_cli("plan", text)[1]["route"]["id"], "new-asset", text)
+        d = run_cli("plan", "add a new pistol with custom stats and a shop entry")[1]
+        self.assertEqual({d["route"]["id"], d["also_relevant"][0]["id"]}, {"new-asset", "tweak-data"})
         self.assertNotEqual(run_cli("plan", "fix the address of a quest marker")[1]["route"]["id"], "new-asset")
 
     def test_plan_garment_words_match_whole_words_only(self):

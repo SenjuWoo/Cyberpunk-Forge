@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.9.2 - 2026-12-22
+
+Added
+
+- `cpforge doctor` warns about installed frameworks that are older than the
+  first release for the installed game patch, with the version each one needs
+  and where to get it (RED4ext, CET, ArchiveXL, TweakXL, Codeware, Mod
+  Settings, Input Loader). After the 2.51 update it still said everything was
+  fine with 2.5-era loaders in place.
+- `cpforge plan` knows weapon names (pistol, rifle, shotgun, katana, ...): a
+  new weapon is routed to the new-asset surface with TweakXL as second.
+
+Fixed
+
+- `cpforge new` wrote minimum framework versions that do not run on the game
+  patch it recorded (ArchiveXL 1.28 for a 2.51 mod), and the Nexus kit repeated
+  them. The minimum now follows the patch.
+- The installer gave up after five seconds when it had to create the forge
+  folder from outside a packaged app on a busy PC, and stopped with
+  "redirected". It waits until that command has finished.
+- A mistyped command that resembles nothing is answered with
+  `cpforge capabilities` instead of an unrelated command.
+- The native-plugin route and the README named game 2.5 as the SDK target; it
+  is 2.51.
+
+Changed
+
+- RED4ext template: RED4ext.SDK pin moved from a8387fd to f9b8e14, which adds a
+  missing inline in a header. A two-file plugin builds on it and its DLL reports
+  runtime 3.0.88.65183.
+
 ## 0.9.1 - 2026-12-17
 
 Fixed
