@@ -41,8 +41,8 @@
       "tested": "1.28",
       "adopt": "src/cpforge/knowledge/vehicles.md",
       "note": "Version the vehicle build notes were made with; the repo tags have a leading v.",
-      "hold": "The vehicle notes record an in-game car build; the forge never launches the game, so no newer version can be proven here. Release notes 1.28.13 to 1.29.3 list only game 2.51 support, mod.io compatibility and fixes (garment appearance crash and layering, cooked mappins and world nodes, sub-node deletion error reporting), nothing the vehicle rules or the archivexl template use. Lifts when the user's in-game vehicle test (PLAN N2) runs on 1.29.",
-      "hold_at": "v1.29.3"
+      "hold": "The vehicle notes record an in-game car build; the forge never launches the game, so no newer version can be proven here. Release notes 1.28.13 to 1.29.4 list only game 2.51 support, mod.io compatibility and fixes (garment appearance crash and layering, cooked mappins and world nodes, sub-node deletion error reporting) and a shorter way to write `props` in resource patches, nothing the vehicle rules or the archivexl template use. Lifts when the user's in-game vehicle test (PLAN N2) runs on 1.29.",
+      "hold_at": "v1.29.4"
     },
     {
       "id": "tweakxl",
@@ -51,8 +51,8 @@
       "tested": "1.12",
       "adopt": "src/cpforge/knowledge/vehicles.md",
       "note": "Version the vehicle build notes were made with; the repo tags have a leading v.",
-      "hold": "The vehicle notes record an in-game car build; the forge never launches the game, so no newer version can be proven here. Release notes 1.13.0 and 1.13.1 list only game 2.51 support and a TweakDBID string registration fix, no YAML format change the vehicle records or the tweakxl template use. Lifts when the user's in-game vehicle test (PLAN N2) runs on 1.13.",
-      "hold_at": "v1.13.1"
+      "hold": "The vehicle notes record an in-game car build; the forge never launches the game, so no newer version can be proven here. Release notes 1.13.0 to 1.13.2 list only game 2.51 support, a TweakDBID string registration fix and an updated shared core, no YAML format change the vehicle records or the tweakxl template use. Lifts when the user's in-game vehicle test (PLAN N2) runs on 1.13.",
+      "hold_at": "v1.13.2"
     },
     {
       "id": "blender",
