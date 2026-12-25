@@ -1,10 +1,9 @@
 # STATE
 
-Version: **0.9.2** (2026-12-22, committed locally; not pushed, tagged or installed yet)
-Last known good release: 0.9.1 (tag v0.9.1 at 6b59443; source zip SHA-256
-`dd91a3568483c51c2f369861bceebefa96469e36077d455535f647e8e83a195a`).
+Version: **0.9.3** (2026-12-25)
+Last known good release: 0.9.2 (tag v0.9.2 at 195c58e).
 
-NEXT ACTION: release 0.9.2 by the steps in `AGENTS.md`, then pick an open row in `PLAN.md`.
+NEXT ACTION: pick an open row in `PLAN.md`.
 
 ## Goal
 
@@ -45,9 +44,10 @@ Audioware, REDmod. Facts come from the installed game.
   and gameplay stay the user's test.
 - The game runs redscript 0.5.x; the redscript templates compile clean on it
   and, in scratch (a copy of the vanilla bundle plus the release's
-  `scc_lib.dll`), on 1.0.2 and 1.0.5. On 1.0.5 the installed Mod Settings
+  `scc_lib.dll`), on 1.0.2, 1.0.5 and 1.0.6. On 1.0.5 the installed Mod Settings
   plugin's own scripts log 22 non-fatal errors (listed as `blocking_mods`;
-  the compile still writes its output and the project passes).
+  the compile still writes its output and the project passes); 1.0.6 logs none
+  of them, and no warnings either (`warnings_note` says so).
 - The RED4ext template targets game 2.51 (SDK f9b8e14, DLL runtime
   3.0.88.65183, built here with CMake and MSVC). This PC's frameworks predate
   2.51 support (RED4ext 1.31.1, ArchiveXL 1.28.12, TweakXL 1.12.2; 2.51 support

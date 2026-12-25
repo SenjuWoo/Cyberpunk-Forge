@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.9.3 - 2026-12-25
+
+Checked with redscript 1.0.6: the script templates compile clean on 1.0.2, 1.0.5 and 1.0.6.
+
+Fixed
+
+- `cpforge logs` and `cpforge compile` showed no warnings for a game with
+  redscript 1.0.6, also when two mods replaced the same method: that compiler
+  writes only fatal errors to its log. Both now say so in `warnings_note`, and
+  `check --compile` and `verify` list it as a gap. The note names what still
+  finds such clashes: `redscript-cli lint`, and `cpforge conflicts` for mods
+  that are in the game.
+
+Changed
+
+- What the forge knows about the compiler is stated per version: which errors
+  each one hides, the migration box (1.0.6 leaves it out when the error popup
+  is off), and how it reads `-outputCacheFile`.
+
 ## 0.9.2 - 2026-12-22
 
 Added

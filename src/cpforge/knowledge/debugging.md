@@ -1,7 +1,8 @@
 # Debugging a broken mod setup
 
 1. `cpforge logs` - one report over:
-   - `r6/logs/redscript_rCURRENT.log` (compile errors grouped by mod, warnings counted per mod)
+   - `r6/logs/redscript_rCURRENT.log` (compile errors grouped by mod, warnings counted per mod;
+     redscript 1.0.6 and newer write no warnings, so look for clashes with `cpforge conflicts`)
    - `red4ext/logs/*` (loader and plugin logs)
    - ArchiveXL / TweakXL / Codeware logs in their plugin folders
    - CET `cyber_engine_tweaks.log`, `scripting.log` and per-mod logs

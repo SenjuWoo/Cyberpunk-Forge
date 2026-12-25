@@ -25,6 +25,7 @@ public class MySettings extends ScriptableSystem {
 - Keep `OnAttach`/`OnDetach` `public`: the compiled bundle declares them
   public, and redscript 1.0.5 reports a `private` override as
   `LESS_VISIBLE_OVERRIDE` (tolerated in game, an error in `cpforge compile`).
+  1.0.2 and 1.0.6 accept it without a word.
 - Put settings on a `ScriptableSystem`. Mod Settings writes saved values into
   class defaults at startup; a `ScriptableService` is created before that and
   silently keeps code defaults every launch.

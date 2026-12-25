@@ -7,7 +7,7 @@ import re
 import time
 from pathlib import Path
 
-from .redscript import mod_of, parse_scc_output
+from .redscript import mod_of, parse_scc_output, silent_warnings
 from .util import KNOWLEDGE_DIR, load_json, read_text, rel
 
 BAD = re.compile(r"\[(error|err|critical|fatal)\]|\berror\b|stack traceback|exception|failed", re.I)
@@ -71,6 +71,7 @@ def collect(game_root: Path, max_lines: int = 25, mod: str | None = None) -> dic
             "errors": [{k: d.get(k) for k in ("mod", "file", "line", "code", "message", "detail")} for d in parsed["errors"][:max_lines]],
             "warning_count": len(parsed["warnings"]),
             "warnings_by_mod": _by_mod(parsed["warnings"]),
+            "warnings_note": silent_warnings(text),
             "explain": explain(text if parsed["errors"] else ""),
         }
     patterns = [

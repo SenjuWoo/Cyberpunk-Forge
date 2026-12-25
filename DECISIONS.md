@@ -22,8 +22,8 @@
   copied into the scratch and passed as extra script paths.
 - **Compile through `scc_lib.dll`, not `scc.exe`** (0.7.0). redscript 1.0's
   `scc.exe` resolves the game root from the `-compile` folder, ignores
-  `-outputCacheFile` and always opens a modal error box; the C API can turn the
-  box off. The 1.0 migration prompt cannot be turned off and rewrites files on
+  `-outputCacheFile` (1.0.6 takes its value as the cache file) and always opens a modal error box; the C API can turn the
+  box off. The migration prompt of 1.0.0 to 1.0.5 cannot be turned off and rewrites files on
   OK, so sources are scratch copies and a hidden-desktop watcher answers Cancel.
 - **Templates log with `FTLog`.** `LogChannel` is native-only in vanilla and
   fails to compile without a logging-headers mod.

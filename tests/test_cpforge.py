@@ -14,6 +14,7 @@ import zipfile
 import zlib
 from contextlib import redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
@@ -1185,6 +1186,27 @@ class CompileStagingTests(Base):
         self.assertTrue(all(Path(p).is_relative_to(work) for p in req["paths"]))
         self.assertEqual(Path(req["r6"]), work / "r6")
         self.assertEqual(Path(req["lib"]), self.game / "engine/tools/scc_lib.dll")
+
+    def test_a_log_without_warnings_is_no_proof_from_1_0_6(self):
+        log = "[INFO - x] Running REDscript %s\n[INFO - x] Completed with 0 warnings and 0 errors\n[INFO - x] Compilation successful\n"
+        for version, silent in (("0.5.31", False), ("1.0.2", False), ("1.0.5", False), ("1.0.6", True), ("1.0.10", True), ("1.1.0", True)):
+            with self.subTest(version=version):
+                self.assertEqual(bool(redscript.silent_warnings(log % version)), silent)
+        self.assertIsNone(redscript.silent_warnings("no version line"))
+        path = self.game / "r6/logs/redscript_rCURRENT.log"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(log % "1.0.6", encoding="utf-8")
+        self.assertIn("redscript-cli lint", logs.collect(self.game)["redscript"]["warnings_note"])
+
+    @unittest.skipUnless(os.name == "nt", "the compile step runs on Windows only")
+    def test_check_lists_silent_compiler_warnings_as_a_gap(self):
+        root = self.tmp / "silent"
+        project.new_project("Silent Mod", ["redscript"], root, "T", "d")
+        done = {"ok": True, "errors": [], "warnings": [], "missing_dependencies": [], "compiler_version": "1.0.6"}
+        for note in (None, "NOTE"):
+            with self.subTest(note=note), mock.patch.object(redscript, "compile_scripts", return_value={**done, "warnings_note": note}):
+                rep = check.check_project(root, self.game, compile_scripts=True)
+                self.assertEqual([g for g in rep["gaps"] if "NOTE" in str(g)] != [], bool(note))
 
     def test_compile_refuses_without_scc_lib(self):
         # The fake game has scc.exe only: name the missing library, never fall back to the popup-prone exe.

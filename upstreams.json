@@ -30,9 +30,9 @@
       "id": "redscript",
       "kind": "github-release",
       "source": "jac3km4/redscript",
-      "tested": "1.0.5",
+      "tested": "1.0.6",
       "adopt": "STATE.md",
-      "note": "Templates compile clean in scratch on 1.0.2 and 1.0.5 (cpforge compile/check --compile against a scratch root holding that release's scc_lib.dll); the minimum the templates declare stays 1.0.2."
+      "note": "Templates compile clean in scratch on 1.0.2, 1.0.5 and 1.0.6 (cpforge compile/check --compile against a scratch root holding that release's scc_lib.dll); the minimum the templates declare stays 1.0.2."
     },
     {
       "id": "archivexl",

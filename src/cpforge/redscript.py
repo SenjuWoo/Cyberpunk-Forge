@@ -97,6 +97,17 @@ LOG_NAME = "redscript_rCURRENT.log"
 RUNNING = re.compile(r"Running REDscript (\S+)")
 
 
+def silent_warnings(text: str) -> str | None:
+    """Why a log with no warnings proves nothing: from 1.0.6 the compiler writes only fatal errors to it."""
+    ver = RUNNING.search(text)
+    numbers = tuple(int(n) for n in re.findall(r"\d+", ver.group(1))[:3]) if ver else ()
+    if numbers < (1, 0, 6):
+        return None
+    return (f"redscript {ver.group(1)} does not log warnings or errors the game tolerates, such as two mods replacing "
+            "one method: `redscript-cli lint` lists them for the scripts it is given; `cpforge conflicts` finds such "
+            "clashes between mods that are in the game, so a project only after `cpforge deploy`")
+
+
 def project_script_dirs(root: Path) -> list[Path]:
     """What a project compiles: all of game/r6/scripts, folders and loose files alike."""
     scripts = root / "game" / "r6" / "scripts"
@@ -279,6 +290,7 @@ def compile_scripts(game_root: Path, script_dirs: list[Path], mod_name: str, dep
                        "plugin_script_paths": len(paths), "output_written": lib_ok and written.is_file(),
                        "compiler": "scc_lib", "compiler_version": ver.group(1) if ver else None,
                        "dialogs_declined": reply.get("dialogs_answered") or [],
+                       "warnings_note": silent_warnings(text),
                        "scratch": str(work) if keep else None})
         result["complete"] = result["complete"] or lib_ok
         if timed_out or crash or (not lib_ok and not result["errors"]):
@@ -288,7 +300,7 @@ def compile_scripts(game_root: Path, script_dirs: list[Path], mod_name: str, dep
                                   "array literals or very long string '+' chains")
             elif timed_out:
                 result["hint"] = ("the compile did not finish in time; redscript 1.0 may be waiting on its "
-                                  "'REDscript migration' dialog (it cannot be turned off): answer it or raise --timeout")
+                                  "'REDscript migration' dialog (before 1.0.6 it cannot be turned off): answer it or raise --timeout")
             elif result["other_errors"]:
                 who = ", ".join(result["blocking_mods"]) or "other mods"
                 result["hint"] = (f"the project's own files had no errors; the compile failed in {who} "

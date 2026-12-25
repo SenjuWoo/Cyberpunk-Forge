@@ -4,12 +4,12 @@ Started by redscript.compile_scripts as `python -I scc_child.py <request.json>`;
 prints one JSON line. Imports nothing from cpforge so `-I` keeps it isolated.
 
 Why not scc.exe: the redscript 1.0 scc.exe never turns off its modal
-"REDscript error" box, so every failed compile stops on a dialog, and it ignores
--outputCacheFile. The C API has settings_disable_error_popup (redscript 0.5.28+).
+"REDscript error" box, so every failed compile stops on a dialog, and it has no
+usable -outputCacheFile (ignored; from 1.0.6 its value is taken as the cache file). The C API has settings_disable_error_popup (redscript 0.5.28+).
 Signatures: crates/scc/capi/include/scc.h in the redscript repository.
 
-The 1.0 "REDscript migration" OK/Cancel box has no switch (migration.rs) and,
-on OK, rewrites scripts in place. So the compile runs on a private desktop the
+The "REDscript migration" OK/Cancel box of 1.0.0 to 1.0.5 has no switch (migration.rs) and,
+on OK, rewrites scripts in place; 1.0.6 leaves it out when the error popup is off. So the compile runs on a private desktop the
 user never sees, and a watcher thread answers that box with Cancel: nothing is
 rewritten and the compiler goes on to report its normal diagnostics.
 """

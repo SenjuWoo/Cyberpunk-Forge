@@ -466,6 +466,8 @@ def check_project(root: Path, game_arg: str | None = None, compile_scripts: bool
                             log_tail=res.get("log_tail"), blocking_mods=res.get("blocking_mods") or None)
                 rep.done("redscript compile (scc_lib" + (f" {res['compiler_version']}" if res.get("compiler_version")
                                                        else "") + ")")
+                if res.get("warnings_note"):
+                    rep.gap("redscript warnings", res["warnings_note"])
         else:
             rep.gap("redscript compile", "not requested (add --compile)")
     lua = [f for f in files if f.suffix == ".lua"]
