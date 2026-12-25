@@ -1,7 +1,9 @@
 # STATE
 
 Version: **0.9.3** (2026-12-25)
-Last known good release: 0.9.2 (tag v0.9.2 at 195c58e).
+Last known good release: 0.9.3 (tag v0.9.3 at 54d6e9b, installed 2026-12-25;
+CI, CodeQL, 0 alerts, zip equal to a local `git archive`, doctor ok).
+Rollback: 0.9.2 (tag v0.9.2 at 195c58e).
 
 NEXT ACTION: pick an open row in `PLAN.md`.
 
