@@ -41,8 +41,8 @@
       "tested": "1.28",
       "adopt": "src/cpforge/knowledge/vehicles.md",
       "note": "Version the vehicle build notes were made with; the repo tags have a leading v.",
-      "hold": "The vehicle notes record an in-game car build; the forge never launches the game, so no newer version can be proven here. Release notes 1.28.13 to 1.29.4 list only game 2.51 support, mod.io compatibility and fixes (garment appearance crash and layering, cooked mappins and world nodes, sub-node deletion error reporting) and a shorter way to write `props` in resource patches, nothing the vehicle rules or the archivexl template use. Lifts when the user's in-game vehicle test (PLAN N2) runs on 1.29.",
-      "hold_at": "v1.29.4"
+      "hold": "The vehicle notes record an in-game car build; the forge never launches the game, so no newer version can be proven here. Release notes 1.28.13 to 1.29.4 list only game 2.51 support, mod.io compatibility and fixes (garment appearance crash and layering, cooked mappins and world nodes, sub-node deletion error reporting) and a shorter way to write `props` in resource patches, nothing the vehicle rules or the archivexl template use. 1.29.5 and 1.29.6 (read 2026-12-30) fix resource links, mod.io compatibility and localized texts. Lifts when the user's in-game vehicle test (PLAN N2) runs on 1.29.",
+      "hold_at": "v1.29.6"
     },
     {
       "id": "tweakxl",
